@@ -11,3 +11,4 @@ class RegistrationOut(BaseModel):
     attending: bool
     amount_of_people: int
     created_at: datetime
+    table_id: int | None = None

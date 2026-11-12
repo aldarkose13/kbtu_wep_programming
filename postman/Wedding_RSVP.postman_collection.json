@@ -1,101 +1,828 @@
 {
   "info": {
     "name": "Wedding RSVP API",
-    "description": "Run requests in order: Create stores {{registration_id}}, which Get/Update/Delete then use.",
+    "description": "Run requests in order (Collection Runner): Create stores {{registration_id}}, {{venue_id}} and {{table_id}}, which later requests use.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    { "key": "base_url", "value": "http://localhost:8000" },
-    { "key": "registration_id", "value": "1" }
+    {
+      "key": "base_url",
+      "value": "http://localhost:8000"
+    },
+    {
+      "key": "registration_id",
+      "value": "1"
+    },
+    {
+      "key": "table_id",
+      "value": "1"
+    },
+    {
+      "key": "venue_id",
+      "value": "1"
+    }
   ],
   "item": [
     {
       "name": "Health check",
-      "request": { "method": "GET", "url": "{{base_url}}/" },
-      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
-        "pm.test('200 OK', () => pm.response.to.have.status(200));"
-      ] } }]
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Create registration",
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": { "mode": "raw", "raw": "{\n  \"name\": \"Aigerim\",\n  \"surname\": \"Sadykova\",\n  \"attending\": true,\n  \"amount_of_people\": 2\n}" },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Aigerim\",\n  \"surname\": \"Sadykova\",\n  \"attending\": true,\n  \"amount_of_people\": 2\n}"
+        },
         "url": "{{base_url}}/registration/"
       },
-      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
-        "pm.test('201 Created', () => pm.response.to.have.status(201));",
-        "pm.collectionVariables.set('registration_id', pm.response.json().id);"
-      ] } }]
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201 Created', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('registration_id', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Create registration (not attending)",
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": { "mode": "raw", "raw": "{\n  \"name\": \"Daniyar\",\n  \"surname\": \"Omarov\",\n  \"attending\": false\n}" },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Daniyar\",\n  \"surname\": \"Omarov\",\n  \"attending\": false\n}"
+        },
         "url": "{{base_url}}/registration/"
       },
-      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
-        "pm.test('201 Created', () => pm.response.to.have.status(201));",
-        "pm.test('amount_of_people forced to 0', () => pm.expect(pm.response.json().amount_of_people).to.eql(0));"
-      ] } }]
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201 Created', () => pm.response.to.have.status(201));",
+              "pm.test('amount_of_people forced to 0', () => pm.expect(pm.response.json().amount_of_people).to.eql(0));"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Create registration (invalid -> 422)",
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": { "mode": "raw", "raw": "{\n  \"name\": \"Test\",\n  \"surname\": \"User\",\n  \"attending\": true,\n  \"amount_of_people\": 0\n}" },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Test\",\n  \"surname\": \"User\",\n  \"attending\": true,\n  \"amount_of_people\": 0\n}"
+        },
         "url": "{{base_url}}/registration/"
       },
-      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
-        "pm.test('422 Unprocessable Entity', () => pm.response.to.have.status(422));"
-      ] } }]
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('422 Unprocessable Entity', () => pm.response.to.have.status(422));"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "List registrations",
-      "request": { "method": "GET", "url": "{{base_url}}/registration/" },
-      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
-        "pm.test('200 OK', () => pm.response.to.have.status(200));",
-        "pm.test('returns an array', () => pm.expect(pm.response.json()).to.be.an('array'));"
-      ] } }]
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/registration/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('returns an array', () => pm.expect(pm.response.json()).to.be.an('array'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List registrations (attending only)",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/registration/coming"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('all attending', () => pm.response.json().forEach(r => pm.expect(r.attending).to.eql(true)));"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Get registration by ID",
-      "request": { "method": "GET", "url": "{{base_url}}/registration/{{registration_id}}" },
-      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
-        "pm.test('200 OK', () => pm.response.to.have.status(200));",
-        "pm.test('id matches', () => pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('registration_id'))));"
-      ] } }]
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/registration/{{registration_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('id matches', () => pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('registration_id'))));"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Update registration",
       "request": {
         "method": "PUT",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": { "mode": "raw", "raw": "{\n  \"name\": \"Aigerim\",\n  \"surname\": \"Sadykova\",\n  \"attending\": true,\n  \"amount_of_people\": 4\n}" },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Aigerim\",\n  \"surname\": \"Sadykova\",\n  \"attending\": true,\n  \"amount_of_people\": 4\n}"
+        },
         "url": "{{base_url}}/registration/{{registration_id}}"
       },
-      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
-        "pm.test('200 OK', () => pm.response.to.have.status(200));",
-        "pm.test('amount updated', () => pm.expect(pm.response.json().amount_of_people).to.eql(4));"
-      ] } }]
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('amount updated', () => pm.expect(pm.response.json().amount_of_people).to.eql(4));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create venue",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/venues/",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Grand Hall\",\n  \"address\": \"1 Abay Ave, Almaty\",\n  \"booking_time\": \"2027-06-20T18:00:00\",\n  \"max_tables\": 5,\n  \"max_guests\": 20\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201 Created', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('venue_id', pm.response.json().id);",
+              "pm.test('starts empty', () => pm.expect(pm.response.json().tables_count).to.eql(0));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create venue (invalid -> 422)",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/venues/",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Grand Hall\",\n  \"address\": \"1 Abay Ave, Almaty\",\n  \"booking_time\": \"2027-06-20T18:00:00\",\n  \"max_tables\": 0,\n  \"max_guests\": 20\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('422 Unprocessable Entity', () => pm.response.to.have.status(422));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List venues",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/venues/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('returns an array', () => pm.expect(pm.response.json()).to.be.an('array'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get venue by ID",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/venues/{{venue_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('id matches', () => pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('venue_id'))));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get missing venue (404)",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/venues/999999"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('404 Not Found', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Update venue",
+      "request": {
+        "method": "PUT",
+        "url": "{{base_url}}/venues/{{venue_id}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Grand Hall\",\n  \"address\": \"1 Abay Ave, Almaty\",\n  \"booking_time\": \"2027-06-20T18:00:00\",\n  \"max_tables\": 5,\n  \"max_guests\": 30\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('max_guests updated', () => pm.expect(pm.response.json().max_guests).to.eql(30));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create table",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/tables/",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Table {{$timestamp}}\",\n  \"capacity\": 6,\n  \"venue_id\": {{venue_id}}\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201 Created', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('table_id', pm.response.json().id);",
+              "pm.test('starts empty', () => pm.expect(pm.response.json().seats_taken).to.eql(0));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List tables in venue",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/venues/{{venue_id}}/tables"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('contains the table', () => pm.expect(pm.response.json().map(t => t.id)).to.include(Number(pm.collectionVariables.get('table_id'))));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create table over venue capacity (409)",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/tables/",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Too big {{$timestamp}}\",\n  \"capacity\": 25,\n  \"venue_id\": {{venue_id}}\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('409 Conflict', () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create table (invalid capacity -> 422)",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/tables/",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Bad\",\n  \"capacity\": 0\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('422 Unprocessable Entity', () => pm.response.to.have.status(422));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List tables",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/tables/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('returns an array', () => pm.expect(pm.response.json()).to.be.an('array'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get table by ID",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/tables/{{table_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('id matches', () => pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('table_id'))));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get missing table (404)",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/tables/999999"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('404 Not Found', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Update table",
+      "request": {
+        "method": "PUT",
+        "url": "{{base_url}}/tables/{{table_id}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Head table\",\n  \"capacity\": 8,\n  \"venue_id\": {{venue_id}}\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('capacity updated', () => pm.expect(pm.response.json().capacity).to.eql(8));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Assign registration to table",
+      "request": {
+        "method": "PATCH",
+        "url": "{{base_url}}/registration/{{registration_id}}/table",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"table_id\": {{table_id}}\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('table_id set', () => pm.expect(pm.response.json().table_id).to.eql(Number(pm.collectionVariables.get('table_id'))));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Assign to missing table (404)",
+      "request": {
+        "method": "PATCH",
+        "url": "{{base_url}}/registration/{{registration_id}}/table",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"table_id\": 999999\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('404 Not Found', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List registrations at table",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/tables/{{table_id}}/registrations"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('contains the guest', () => pm.expect(pm.response.json().map(r => r.id)).to.include(Number(pm.collectionVariables.get('registration_id'))));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Unassign registration from table",
+      "request": {
+        "method": "PATCH",
+        "url": "{{base_url}}/registration/{{registration_id}}/table",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"table_id\": null\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('table_id is null', () => pm.expect(pm.response.json().table_id).to.eql(null));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Re-assign registration to table",
+      "request": {
+        "method": "PATCH",
+        "url": "{{base_url}}/registration/{{registration_id}}/table",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"table_id\": {{table_id}}\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Delete venue with tables (409)",
+      "request": {
+        "method": "DELETE",
+        "url": "{{base_url}}/venues/{{venue_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('409 Conflict', () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Delete table",
+      "request": {
+        "method": "DELETE",
+        "url": "{{base_url}}/tables/{{table_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('204 No Content', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get deleted table (404)",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/tables/{{table_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('404 Not Found', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Delete venue",
+      "request": {
+        "method": "DELETE",
+        "url": "{{base_url}}/venues/{{venue_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('204 No Content', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get deleted venue (404)",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/venues/{{venue_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('404 Not Found', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Guest survives table deletion",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/registration/{{registration_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('table_id is null', () => pm.expect(pm.response.json().table_id).to.eql(null));"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Delete registration",
-      "request": { "method": "DELETE", "url": "{{base_url}}/registration/{{registration_id}}" },
-      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
-        "pm.test('204 No Content', () => pm.response.to.have.status(204));"
-      ] } }]
+      "request": {
+        "method": "DELETE",
+        "url": "{{base_url}}/registration/{{registration_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('204 No Content', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Get deleted registration (404)",
-      "request": { "method": "GET", "url": "{{base_url}}/registration/{{registration_id}}" },
-      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
-        "pm.test('404 Not Found', () => pm.response.to.have.status(404));"
-      ] } }]
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/registration/{{registration_id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('404 Not Found', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
     }
   ]
 }

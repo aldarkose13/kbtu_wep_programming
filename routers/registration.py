@@ -1,45 +1,33 @@
-import logging
-from typing import Annotated
-
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Response
 from sqlalchemy import select
-from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session
 
-from orm.database import get_db
-from orm.models import Registration
+from orm.models import Registration, Table
 from pydantic_models.request.registration_request import RegistrationRequest
+from pydantic_models.request.table_request import AssignTableRequest
 from pydantic_models.response.registration_out import RegistrationOut
-
-logger = logging.getLogger(__name__)
+from routers.common import DbSession, commit_or_500, ensure_fits
 
 router = APIRouter(
     prefix="/registration",
     tags=["registration"],
 )
 
-DbSession = Annotated[Session, Depends(get_db)]
 
-
-def get_or_404(db: Session, registration_id: int) -> Registration:
+def get_or_404(db: DbSession, registration_id: int) -> Registration:
     row = db.get(Registration, registration_id)
     if row is None:
         raise HTTPException(status_code=404, detail=f"Registration with id {registration_id} not found")
     return row
 
 
-def commit_or_500(db: Session) -> None:
-    try:
-        db.commit()
-    except SQLAlchemyError:
-        db.rollback()
-        logger.exception("Database commit failed")
-        raise HTTPException(status_code=500, detail="Database error")
-
-
 @router.get("/", response_model=list[RegistrationOut])
 def list_registrations(db: DbSession):
     return db.scalars(select(Registration).order_by(Registration.id)).all()
+
+
+@router.get("/coming", response_model=list[RegistrationOut])
+def list_registrations_coming(db: DbSession):
+    return db.scalars(select(Registration).where(Registration.attending == True).order_by(Registration.id)).all()
 
 
 @router.get("/{registration_id}", response_model=RegistrationOut)
@@ -59,8 +47,38 @@ def create_registration(request: RegistrationRequest, db: DbSession):
 @router.put("/{registration_id}", response_model=RegistrationOut)
 def update_registration(registration_id: int, request: RegistrationRequest, db: DbSession):
     row = get_or_404(db, registration_id)
+    if row.table is not None:
+        # the new party size must still fit at the guest's current table
+        others = row.table.seats_taken - row.amount_of_people
+        if others + request.amount_of_people > row.table.capacity:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Table '{row.table.name}' cannot fit {request.amount_of_people} guest(s)",
+            )
     for field, value in request.model_dump().items():
         setattr(row, field, value)
+    if not row.attending:
+        row.table_id = None  # a guest who is not coming should not hold a seat
+    commit_or_500(db)
+    db.refresh(row)
+    return row
+
+
+@router.patch("/{registration_id}/table", response_model=RegistrationOut)
+def assign_table(registration_id: int, request: AssignTableRequest, db: DbSession):
+    """Seat a registration at a table, or pass `{"table_id": null}` to un-seat it."""
+    row = get_or_404(db, registration_id)
+    if request.table_id is None:
+        row.table_id = None
+    else:
+        table = db.get(Table, request.table_id)
+        if table is None:
+            raise HTTPException(status_code=404, detail=f"Table with id {request.table_id} not found")
+        if not row.attending:
+            raise HTTPException(status_code=409, detail="Guest is not attending and cannot be seated")
+        if row.table_id != table.id:
+            ensure_fits(table, row.amount_of_people)
+        row.table_id = table.id
     commit_or_500(db)
     db.refresh(row)
     return row
