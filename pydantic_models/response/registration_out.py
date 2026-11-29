@@ -1,6 +1,8 @@
 from datetime import datetime
 from pydantic import BaseModel, ConfigDict
 
+from pydantic_models.response.contact_out import ContactOut
+
 
 class RegistrationOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -12,3 +14,5 @@ class RegistrationOut(BaseModel):
     amount_of_people: int
     created_at: datetime
     table_id: int | None = None
+    contact: ContactOut | None = None
+    menu_item_ids: list[int] = []

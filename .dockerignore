@@ -4,5 +4,7 @@ venv/
 .idea/
 __pycache__/
 *.pyc
-.env
+.env*
+frontend/
+postman/
 README.md

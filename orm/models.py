@@ -1,10 +1,20 @@
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, func
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, func
+from sqlalchemy import Table as SATable
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from orm.database import Base
+
+
+# Association table of the many-to-many relation Registration <-> MenuItem.
+registration_menu_items = SATable(
+    "registration_menu_items",
+    Base.metadata,
+    Column("registration_id", ForeignKey("registrations.id", ondelete="CASCADE"), primary_key=True),
+    Column("menu_item_id", ForeignKey("menu_items.id", ondelete="CASCADE"), primary_key=True),
+)
 
 
 class Venue(Base):
@@ -67,3 +77,52 @@ class Registration(Base):
     )
 
     table: Mapped[Optional[Table]] = relationship(back_populates="registrations")
+
+    # One-to-one: contact_infos.registration_id is unique.
+    contact: Mapped[Optional["ContactInfo"]] = relationship(
+        back_populates="registration", cascade="all, delete-orphan", passive_deletes=True
+    )
+    # Many-to-many: the dishes this guest has chosen.
+    menu_items: Mapped[list["MenuItem"]] = relationship(
+        secondary=registration_menu_items, back_populates="registrations", order_by="MenuItem.id"
+    )
+
+    @property
+    def menu_item_ids(self) -> list[int]:
+        return [item.id for item in self.menu_items]
+
+
+class ContactInfo(Base):
+    __tablename__ = "contact_infos"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    registration_id: Mapped[int] = mapped_column(
+        ForeignKey("registrations.id", ondelete="CASCADE"), unique=True
+    )
+    phone: Mapped[str] = mapped_column(String(30))
+    email: Mapped[Optional[str]] = mapped_column(String(254), nullable=True)
+    notes: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    registration: Mapped[Registration] = relationship(back_populates="contact")
+
+
+class MenuItem(Base):
+    __tablename__ = "menu_items"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(100), unique=True)
+    course: Mapped[str] = mapped_column(String(20))
+    is_vegetarian: Mapped[bool] = mapped_column(Boolean)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    registrations: Mapped[list[Registration]] = relationship(
+        secondary=registration_menu_items, back_populates="menu_items"
+    )
+
+
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    username: Mapped[str] = mapped_column(String(50), unique=True)
+    password_hash: Mapped[str] = mapped_column(String(100))
+    token_version: Mapped[int] = mapped_column(Integer, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

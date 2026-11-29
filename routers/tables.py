@@ -3,9 +3,11 @@ from sqlalchemy import select
 
 from orm.models import Registration, Table, Venue
 from pydantic_models.request.table_request import TableRequest
+from pydantic_models.request.patch_request import TablePatch
 from pydantic_models.response.registration_out import RegistrationOut
 from pydantic_models.response.table_out import TableOut
-from routers.common import DbSession, commit_or_500
+from routers.common import DbSession, commit_or_500, merge_patch
+from security import AUTH
 
 router = APIRouter(
     prefix="/tables",
@@ -55,13 +57,13 @@ def get_table(table_id: int, db: DbSession):
     return get_table_or_404(db, table_id)
 
 
-@router.get("/{table_id}/registrations", response_model=list[RegistrationOut])
+@router.get("/{table_id}/registrations", response_model=list[RegistrationOut], dependencies=AUTH)
 def list_table_registrations(table_id: int, db: DbSession):
     table = get_table_or_404(db, table_id)
     return sorted(table.registrations, key=lambda r: r.id)
 
 
-@router.post("/", status_code=201, response_model=TableOut)
+@router.post("/", status_code=201, response_model=TableOut, dependencies=AUTH)
 def create_table(request: TableRequest, db: DbSession):
     check_venue_fit(db, request.venue_id, request.capacity)
     row = Table(**request.model_dump())
@@ -71,7 +73,7 @@ def create_table(request: TableRequest, db: DbSession):
     return row
 
 
-@router.put("/{table_id}", response_model=TableOut)
+@router.put("/{table_id}", response_model=TableOut, dependencies=AUTH)
 def update_table(table_id: int, request: TableRequest, db: DbSession):
     row = get_table_or_404(db, table_id)
     if request.capacity < row.seats_taken:
@@ -87,7 +89,13 @@ def update_table(table_id: int, request: TableRequest, db: DbSession):
     return row
 
 
-@router.delete("/{table_id}", status_code=204)
+@router.patch("/{table_id}", response_model=TableOut, dependencies=AUTH)
+def patch_table(table_id: int, patch: TablePatch, db: DbSession):
+    row = get_table_or_404(db, table_id)
+    return update_table(table_id, merge_patch(TableRequest, row, patch), db)
+
+
+@router.delete("/{table_id}", status_code=204, dependencies=AUTH)
 def delete_table(table_id: int, db: DbSession):
     """Deletes the table; its guests stay registered but become unassigned (table_id = null)."""
     row = get_table_or_404(db, table_id)

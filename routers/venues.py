@@ -3,9 +3,11 @@ from sqlalchemy import select
 
 from orm.models import Table, Venue
 from pydantic_models.request.venue_request import VenueRequest
+from pydantic_models.request.patch_request import VenuePatch
 from pydantic_models.response.table_out import TableOut
 from pydantic_models.response.venue_out import VenueOut
-from routers.common import DbSession, commit_or_500
+from routers.common import DbSession, commit_or_500, merge_patch
+from security import AUTH
 
 router = APIRouter(
     prefix="/venues",
@@ -36,7 +38,7 @@ def list_venue_tables(venue_id: int, db: DbSession):
     return sorted(venue.tables, key=lambda t: t.id)
 
 
-@router.post("/", status_code=201, response_model=VenueOut)
+@router.post("/", status_code=201, response_model=VenueOut, dependencies=AUTH)
 def create_venue(request: VenueRequest, db: DbSession):
     row = Venue(**request.model_dump())
     db.add(row)
@@ -45,7 +47,7 @@ def create_venue(request: VenueRequest, db: DbSession):
     return row
 
 
-@router.put("/{venue_id}", response_model=VenueOut)
+@router.put("/{venue_id}", response_model=VenueOut, dependencies=AUTH)
 def update_venue(venue_id: int, request: VenueRequest, db: DbSession):
     row = get_venue_or_404(db, venue_id)
     if request.max_tables < row.tables_count:
@@ -65,7 +67,13 @@ def update_venue(venue_id: int, request: VenueRequest, db: DbSession):
     return row
 
 
-@router.delete("/{venue_id}", status_code=204)
+@router.patch("/{venue_id}", response_model=VenueOut, dependencies=AUTH)
+def patch_venue(venue_id: int, patch: VenuePatch, db: DbSession):
+    row = get_venue_or_404(db, venue_id)
+    return update_venue(venue_id, merge_patch(VenueRequest, row, patch), db)
+
+
+@router.delete("/{venue_id}", status_code=204, dependencies=AUTH)
 def delete_venue(venue_id: int, db: DbSession):
     """Refuses (409) to delete a venue that still has tables."""
     row = get_venue_or_404(db, venue_id)

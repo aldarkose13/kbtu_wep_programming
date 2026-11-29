@@ -4,7 +4,56 @@ Base URL: `http://localhost:8000` (Swagger UI: `/docs`, OpenAPI JSON: `/openapi.
 All bodies are JSON. A ready-made Postman collection is in
 [`postman/Wedding_RSVP.postman_collection.json`](postman/Wedding_RSVP.postman_collection.json).
 
+## Authentication
+
+Send `Authorization: Bearer <access_token>` on every request marked 🔒. A missing, expired or revoked
+token returns **401**.
+
+| Method | Path | Body | Success | Errors |
+|--------|------|------|---------|--------|
+| POST | `/auth/signup` | `{"username","password"}` | 201 user | 409, 422 |
+| POST | `/auth/login` | `{"username","password"}` | 200 `{"access_token","token_type"}` | 401, 422 |
+| GET 🔒 | `/users/me` | – | 200 user | 401 |
+| PATCH 🔒 | `/users/me` | `{"username"}` | 200 user | 401, 409, 422 |
+| PUT 🔒 | `/users/me/password` | `{"current_password","new_password"}` | 200 new token | 400, 401, 422 |
+| DELETE 🔒 | `/users/me` | – | 204 | 401 |
+
+A user is `{"id","username","created_at"}`. Usernames are 3–50 letters, digits, `.`, `_` or `-`, stored in
+lower case. Passwords are 8–72 characters (at most 72 bytes). Changing the password revokes earlier tokens.
+
+## Which routes need a token
+
+- **Public:** `GET /`, `POST /auth/signup`, `POST /auth/login`, and `GET` on `/venues/`, `/venues/{id}`,
+  `/venues/{id}/tables`, `/tables/`, `/tables/{id}`, `/menu-items/`, `/menu-items/{id}`.
+- **🔒 Token required:** every other POST, PUT, PATCH and DELETE, everything under `/registration/`,
+  `/contacts/` and `/users/`, and `GET /tables/{id}/registrations`.
+
+## Menu items and contacts
+
+| Method | Path | Success | Errors |
+|--------|------|---------|--------|
+| GET | `/menu-items/`, `/menu-items/{id}` | 200 | 404 |
+| POST 🔒 | `/menu-items/` | 201 | 401, 409, 422 |
+| PUT, PATCH 🔒 | `/menu-items/{id}` | 200 | 401, 404, 409, 422 |
+| DELETE 🔒 | `/menu-items/{id}` | 204 | 401, 404 |
+| GET 🔒 | `/contacts/`, `/contacts/{id}` | 200 | 401, 404 |
+| POST 🔒 | `/contacts/` | 201 | 401, 404, 409, 422 |
+| PUT, PATCH 🔒 | `/contacts/{id}` | 200 | 401, 404, 409, 422 |
+| DELETE 🔒 | `/contacts/{id}` | 204 | 401, 404 |
+| PUT 🔒 | `/registration/{id}/menu-items` | 200 registration | 401, 404, 409, 422 |
+
+- Menu item: `{"name" (unique), "course": "starter"|"main"|"dessert"|"drink", "is_vegetarian"}`.
+- Contact: `{"registration_id", "phone", "email"?, "notes"?}`. One per registration (409 for a second one).
+- Dish selection: `{"menu_item_ids": [1, 4]}` replaces the selection; `[]` clears it. Attending guests only.
+
+## PATCH
+
+`/registration/{id}`, `/venues/{id}`, `/tables/{id}`, `/menu-items/{id}` and `/contacts/{id}` accept any
+subset of their PUT fields. The result must satisfy the PUT rules; unknown fields return 422.
+
 ## Endpoints
+
+Registration, table and venue endpoints (the token rules above apply):
 
 | Method | Path                    | Description                     | Success | Errors   |
 |--------|-------------------------|---------------------------------|---------|----------|
@@ -32,9 +81,13 @@ All bodies are JSON. A ready-made Postman collection is in
 ## Data model
 
 ```
-Venue  1 ──< N  Table  1 ──< N  Registration
+Venue 1 ──< N Table 1 ──< N Registration 1 ── 1 ContactInfo
+                          Registration N >──< N MenuItem
+User (accounts)
 ```
 
+- `Registration` **1 ── 1** `ContactInfo`: `contact_infos.registration_id` is unique, `ON DELETE CASCADE`.
+- `Registration` **N ── N** `MenuItem`: through `registration_menu_items`, `ON DELETE CASCADE` on both sides.
 - `Venue` **1 ── N** `Table`: `tables.venue_id` → `venues.id`, nullable, `ON DELETE RESTRICT`.
   A venue holds many tables; a table is in at most one venue. A venue that still has tables cannot be deleted.
 - `Table` **1 ── N** `Registration`: `registrations.table_id` → `tables.id`, nullable, `ON DELETE SET NULL`.
@@ -63,7 +116,9 @@ Venue  1 ──< N  Table  1 ──< N  Registration
   "attending": true,
   "amount_of_people": 2,
   "created_at": "2026-10-07T14:35:10.123456",
-  "table_id": null
+  "table_id": null,
+  "contact": null,
+  "menu_item_ids": []
 }
 ```
 
@@ -140,6 +195,8 @@ new `amount_of_people` no longer fits the guest's current table, and un-seats th
 | 500 | Database error (details are logged, not returned) | `{"detail": "Database error"}` |
 
 ## Examples
+
+Add `-H "Authorization: Bearer $TOKEN"` to every call that needs a token.
 
 ```bash
 curl -X POST   localhost:8000/registration/ -H "Content-Type: application/json" \

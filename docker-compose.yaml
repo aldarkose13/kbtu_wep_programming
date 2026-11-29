@@ -28,6 +28,22 @@ services:
           condition: service_healthy
       networks:
         - app-net
+      healthcheck:
+        test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/')"]
+        interval: 5s
+        timeout: 5s
+        retries: 20
+
+    frontend:
+      build: ./frontend
+      restart: unless-stopped
+      ports:
+        - "3000:80"
+      depends_on:
+        backend:
+          condition: service_healthy
+      networks:
+        - app-net
 
 volumes:
   pgdata:

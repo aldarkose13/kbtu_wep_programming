@@ -9,6 +9,10 @@ venv/
 .env.*
 !.env.example
 
+# Frontend
+node_modules/
+dist/
+
 # IDE
 .idea/
 .vscode/

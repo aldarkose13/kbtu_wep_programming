@@ -2,6 +2,8 @@ import logging
 from typing import Annotated
 
 from fastapi import Depends, HTTPException
+from fastapi.exceptions import RequestValidationError
+from pydantic import BaseModel, ValidationError
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -21,6 +23,18 @@ def ensure_fits(table, extra_seats: int) -> None:
                 f"Table '{table.name}' has {table.capacity - table.seats_taken} free seat(s); "
                 f"{extra_seats} requested"
             ),
+        )
+
+
+def merge_patch(model: type[BaseModel], row, patch: BaseModel) -> BaseModel:
+    """Overlay the fields sent in `patch` on `row` and validate the result as a full `model`."""
+    data = {field: getattr(row, field) for field in model.model_fields}
+    data.update(patch.model_dump(exclude_unset=True))
+    try:
+        return model(**data)
+    except ValidationError as error:
+        raise RequestValidationError(
+            error.errors(include_url=False, include_context=False, include_input=False)
         )
 
 
