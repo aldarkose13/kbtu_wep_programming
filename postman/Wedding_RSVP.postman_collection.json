@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Wedding RSVP API",
-    "description": "Run requests in order (Collection Runner). Sign up and log in store {{token}}, used as the collection's bearer token; Create requests store the ids that later requests use.",
+    "description": "Run the whole collection in order (Collection Runner or newman).\n\nBefore the first run: create an admin account (sign up in the app, then `docker compose exec backend python manage.py set-role <username> admin`) and put its username and password into the collection variables admin_username and admin_password. Never commit those values.\n\nThe run signs up its own guest and organizer accounts with fresh names, exercises every endpoint, and deletes everything it created at the end.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -10,19 +10,11 @@
       "value": "http://localhost:8000"
     },
     {
-      "key": "registration_id",
-      "value": "1"
+      "key": "admin_username",
+      "value": ""
     },
     {
-      "key": "table_id",
-      "value": "1"
-    },
-    {
-      "key": "venue_id",
-      "value": "1"
-    },
-    {
-      "key": "username",
+      "key": "admin_password",
       "value": ""
     },
     {
@@ -30,7 +22,27 @@
       "value": "Postman-Pass-1"
     },
     {
-      "key": "token",
+      "key": "run",
+      "value": ""
+    },
+    {
+      "key": "guest_username",
+      "value": ""
+    },
+    {
+      "key": "organizer_username",
+      "value": ""
+    },
+    {
+      "key": "guest_token",
+      "value": ""
+    },
+    {
+      "key": "organizer_token",
+      "value": ""
+    },
+    {
+      "key": "admin_token",
       "value": ""
     },
     {
@@ -38,1826 +50,3911 @@
       "value": ""
     },
     {
+      "key": "guest_user_id",
+      "value": ""
+    },
+    {
+      "key": "organizer_user_id",
+      "value": ""
+    },
+    {
+      "key": "admin_user_id",
+      "value": ""
+    },
+    {
+      "key": "venue_id",
+      "value": ""
+    },
+    {
+      "key": "table_id",
+      "value": ""
+    },
+    {
       "key": "menu_item_id",
-      "value": "1"
+      "value": ""
+    },
+    {
+      "key": "registration_id",
+      "value": ""
     },
     {
       "key": "contact_id",
-      "value": "1"
+      "value": ""
+    },
+    {
+      "key": "rsvp_id",
+      "value": ""
     }
   ],
   "item": [
     {
-      "name": "Health check",
-      "request": {
-        "method": "GET",
-        "url": "{{base_url}}/"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('200 OK', () => pm.response.to.have.status(200));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Sign up",
-      "request": {
-        "method": "POST",
-        "url": "{{base_url}}/auth/signup",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\"username\": \"{{username}}\", \"password\": \"{{password}}\"}"
-        },
-        "auth": {
-          "type": "noauth"
-        }
-      },
-      "event": [
-        {
-          "listen": "prerequest",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.collectionVariables.set('username', 'pm_' + Date.now());"
-            ]
-          }
-        },
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status 201', () => pm.response.to.have.status(201));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Sign up with taken username (409)",
-      "request": {
-        "method": "POST",
-        "url": "{{base_url}}/auth/signup",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\"username\": \"{{username}}\", \"password\": \"{{password}}\"}"
-        },
-        "auth": {
-          "type": "noauth"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status 409', () => pm.response.to.have.status(409));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Log in with wrong password (401)",
-      "request": {
-        "method": "POST",
-        "url": "{{base_url}}/auth/login",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\"username\": \"{{username}}\", \"password\": \"wrong-password\"}"
-        },
-        "auth": {
-          "type": "noauth"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status 401', () => pm.response.to.have.status(401));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Log in",
-      "request": {
-        "method": "POST",
-        "url": "{{base_url}}/auth/login",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\"username\": \"{{username}}\", \"password\": \"{{password}}\"}"
-        },
-        "auth": {
-          "type": "noauth"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status 200', () => pm.response.to.have.status(200));",
-              "pm.collectionVariables.set('token', pm.response.json().access_token);"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Current user",
-      "request": {
-        "method": "GET",
-        "url": "{{base_url}}/users/me"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status 200', () => pm.response.to.have.status(200));",
-              "pm.test('no password hash', () => pm.expect(pm.response.json()).to.not.have.property('password_hash'));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Guests without token (401)",
-      "request": {
-        "method": "GET",
-        "url": "{{base_url}}/registration/",
-        "auth": {
-          "type": "noauth"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status 401', () => pm.response.to.have.status(401));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Create venue without token (401)",
-      "request": {
-        "method": "POST",
-        "url": "{{base_url}}/venues/",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{}"
-        },
-        "auth": {
-          "type": "noauth"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status 401', () => pm.response.to.have.status(401));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Update table without token (401)",
-      "request": {
-        "method": "PUT",
-        "url": "{{base_url}}/tables/1",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{}"
-        },
-        "auth": {
-          "type": "noauth"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status 401', () => pm.response.to.have.status(401));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Patch menu item without token (401)",
-      "request": {
-        "method": "PATCH",
-        "url": "{{base_url}}/menu-items/1",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{}"
-        },
-        "auth": {
-          "type": "noauth"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status 401', () => pm.response.to.have.status(401));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Delete contact without token (401)",
-      "request": {
-        "method": "DELETE",
-        "url": "{{base_url}}/contacts/1",
-        "auth": {
-          "type": "noauth"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status 401', () => pm.response.to.have.status(401));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Public venue list",
-      "request": {
-        "method": "GET",
-        "url": "{{base_url}}/venues/",
-        "auth": {
-          "type": "noauth"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status 200', () => pm.response.to.have.status(200));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Create registration",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"name\": \"Aigerim\",\n  \"surname\": \"Sadykova\",\n  \"attending\": true,\n  \"amount_of_people\": 2\n}"
-        },
-        "url": "{{base_url}}/registration/"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('201 Created', () => pm.response.to.have.status(201));",
-              "pm.collectionVariables.set('registration_id', pm.response.json().id);"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Create registration (not attending)",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"name\": \"Daniyar\",\n  \"surname\": \"Omarov\",\n  \"attending\": false\n}"
-        },
-        "url": "{{base_url}}/registration/"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('201 Created', () => pm.response.to.have.status(201));",
-              "pm.test('amount_of_people forced to 0', () => pm.expect(pm.response.json().amount_of_people).to.eql(0));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Create registration (invalid -> 422)",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"name\": \"Test\",\n  \"surname\": \"User\",\n  \"attending\": true,\n  \"amount_of_people\": 0\n}"
-        },
-        "url": "{{base_url}}/registration/"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('422 Unprocessable Entity', () => pm.response.to.have.status(422));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "List registrations",
-      "request": {
-        "method": "GET",
-        "url": "{{base_url}}/registration/"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('200 OK', () => pm.response.to.have.status(200));",
-              "pm.test('returns an array', () => pm.expect(pm.response.json()).to.be.an('array'));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "List registrations (attending only)",
-      "request": {
-        "method": "GET",
-        "url": "{{base_url}}/registration/coming"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('200 OK', () => pm.response.to.have.status(200));",
-              "pm.test('all attending', () => pm.response.json().forEach(r => pm.expect(r.attending).to.eql(true)));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Get registration by ID",
-      "request": {
-        "method": "GET",
-        "url": "{{base_url}}/registration/{{registration_id}}"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('200 OK', () => pm.response.to.have.status(200));",
-              "pm.test('id matches', () => pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('registration_id'))));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Update registration",
-      "request": {
-        "method": "PUT",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"name\": \"Aigerim\",\n  \"surname\": \"Sadykova\",\n  \"attending\": true,\n  \"amount_of_people\": 4\n}"
-        },
-        "url": "{{base_url}}/registration/{{registration_id}}"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('200 OK', () => pm.response.to.have.status(200));",
-              "pm.test('amount updated', () => pm.expect(pm.response.json().amount_of_people).to.eql(4));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Create venue",
-      "request": {
-        "method": "POST",
-        "url": "{{base_url}}/venues/",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"name\": \"Grand Hall\",\n  \"address\": \"1 Abay Ave, Almaty\",\n  \"booking_time\": \"2027-06-20T18:00:00\",\n  \"max_tables\": 5,\n  \"max_guests\": 20\n}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('201 Created', () => pm.response.to.have.status(201));",
-              "pm.collectionVariables.set('venue_id', pm.response.json().id);",
-              "pm.test('starts empty', () => pm.expect(pm.response.json().tables_count).to.eql(0));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Create venue (invalid -> 422)",
-      "request": {
-        "method": "POST",
-        "url": "{{base_url}}/venues/",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"name\": \"Grand Hall\",\n  \"address\": \"1 Abay Ave, Almaty\",\n  \"booking_time\": \"2027-06-20T18:00:00\",\n  \"max_tables\": 0,\n  \"max_guests\": 20\n}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('422 Unprocessable Entity', () => pm.response.to.have.status(422));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "List venues",
-      "request": {
-        "method": "GET",
-        "url": "{{base_url}}/venues/"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('200 OK', () => pm.response.to.have.status(200));",
-              "pm.test('returns an array', () => pm.expect(pm.response.json()).to.be.an('array'));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Get venue by ID",
-      "request": {
-        "method": "GET",
-        "url": "{{base_url}}/venues/{{venue_id}}"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('200 OK', () => pm.response.to.have.status(200));",
-              "pm.test('id matches', () => pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('venue_id'))));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Get missing venue (404)",
-      "request": {
-        "method": "GET",
-        "url": "{{base_url}}/venues/999999"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('404 Not Found', () => pm.response.to.have.status(404));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Update venue",
-      "request": {
-        "method": "PUT",
-        "url": "{{base_url}}/venues/{{venue_id}}",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"name\": \"Grand Hall\",\n  \"address\": \"1 Abay Ave, Almaty\",\n  \"booking_time\": \"2027-06-20T18:00:00\",\n  \"max_tables\": 5,\n  \"max_guests\": 30\n}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('200 OK', () => pm.response.to.have.status(200));",
-              "pm.test('max_guests updated', () => pm.expect(pm.response.json().max_guests).to.eql(30));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Patch venue",
-      "request": {
-        "method": "PATCH",
-        "url": "{{base_url}}/venues/{{venue_id}}",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"max_guests\": 30\n}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status 200', () => pm.response.to.have.status(200));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Create table",
-      "request": {
-        "method": "POST",
-        "url": "{{base_url}}/tables/",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"name\": \"Table {{$timestamp}}\",\n  \"capacity\": 6,\n  \"venue_id\": {{venue_id}}\n}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('201 Created', () => pm.response.to.have.status(201));",
-              "pm.collectionVariables.set('table_id', pm.response.json().id);",
-              "pm.test('starts empty', () => pm.expect(pm.response.json().seats_taken).to.eql(0));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "List tables in venue",
-      "request": {
-        "method": "GET",
-        "url": "{{base_url}}/venues/{{venue_id}}/tables"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('200 OK', () => pm.response.to.have.status(200));",
-              "pm.test('contains the table', () => pm.expect(pm.response.json().map(t => t.id)).to.include(Number(pm.collectionVariables.get('table_id'))));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Create table over venue capacity (409)",
-      "request": {
-        "method": "POST",
-        "url": "{{base_url}}/tables/",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"name\": \"Too big {{$timestamp}}\",\n  \"capacity\": 25,\n  \"venue_id\": {{venue_id}}\n}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('409 Conflict', () => pm.response.to.have.status(409));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Create table (invalid capacity -> 422)",
-      "request": {
-        "method": "POST",
-        "url": "{{base_url}}/tables/",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"name\": \"Bad\",\n  \"capacity\": 0\n}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('422 Unprocessable Entity', () => pm.response.to.have.status(422));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "List tables",
-      "request": {
-        "method": "GET",
-        "url": "{{base_url}}/tables/"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('200 OK', () => pm.response.to.have.status(200));",
-              "pm.test('returns an array', () => pm.expect(pm.response.json()).to.be.an('array'));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Get table by ID",
-      "request": {
-        "method": "GET",
-        "url": "{{base_url}}/tables/{{table_id}}"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('200 OK', () => pm.response.to.have.status(200));",
-              "pm.test('id matches', () => pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('table_id'))));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Get missing table (404)",
-      "request": {
-        "method": "GET",
-        "url": "{{base_url}}/tables/999999"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('404 Not Found', () => pm.response.to.have.status(404));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Update table",
-      "request": {
-        "method": "PUT",
-        "url": "{{base_url}}/tables/{{table_id}}",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"name\": \"Head table\",\n  \"capacity\": 8,\n  \"venue_id\": {{venue_id}}\n}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('200 OK', () => pm.response.to.have.status(200));",
-              "pm.test('capacity updated', () => pm.expect(pm.response.json().capacity).to.eql(8));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Patch table",
-      "request": {
-        "method": "PATCH",
-        "url": "{{base_url}}/tables/{{table_id}}",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"capacity\": 9\n}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status 200', () => pm.response.to.have.status(200));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Assign registration to table",
-      "request": {
-        "method": "PATCH",
-        "url": "{{base_url}}/registration/{{registration_id}}/table",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"table_id\": {{table_id}}\n}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('200 OK', () => pm.response.to.have.status(200));",
-              "pm.test('table_id set', () => pm.expect(pm.response.json().table_id).to.eql(Number(pm.collectionVariables.get('table_id'))));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Assign to missing table (404)",
-      "request": {
-        "method": "PATCH",
-        "url": "{{base_url}}/registration/{{registration_id}}/table",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"table_id\": 999999\n}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('404 Not Found', () => pm.response.to.have.status(404));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "List registrations at table",
-      "request": {
-        "method": "GET",
-        "url": "{{base_url}}/tables/{{table_id}}/registrations"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('200 OK', () => pm.response.to.have.status(200));",
-              "pm.test('contains the guest', () => pm.expect(pm.response.json().map(r => r.id)).to.include(Number(pm.collectionVariables.get('registration_id'))));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Unassign registration from table",
-      "request": {
-        "method": "PATCH",
-        "url": "{{base_url}}/registration/{{registration_id}}/table",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"table_id\": null\n}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('200 OK', () => pm.response.to.have.status(200));",
-              "pm.test('table_id is null', () => pm.expect(pm.response.json().table_id).to.eql(null));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Re-assign registration to table",
-      "request": {
-        "method": "PATCH",
-        "url": "{{base_url}}/registration/{{registration_id}}/table",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"table_id\": {{table_id}}\n}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('200 OK', () => pm.response.to.have.status(200));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Delete venue with tables (409)",
-      "request": {
-        "method": "DELETE",
-        "url": "{{base_url}}/venues/{{venue_id}}"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('409 Conflict', () => pm.response.to.have.status(409));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Delete table",
-      "request": {
-        "method": "DELETE",
-        "url": "{{base_url}}/tables/{{table_id}}"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('204 No Content', () => pm.response.to.have.status(204));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Get deleted table (404)",
-      "request": {
-        "method": "GET",
-        "url": "{{base_url}}/tables/{{table_id}}"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('404 Not Found', () => pm.response.to.have.status(404));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Delete venue",
-      "request": {
-        "method": "DELETE",
-        "url": "{{base_url}}/venues/{{venue_id}}"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('204 No Content', () => pm.response.to.have.status(204));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Get deleted venue (404)",
-      "request": {
-        "method": "GET",
-        "url": "{{base_url}}/venues/{{venue_id}}"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('404 Not Found', () => pm.response.to.have.status(404));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Guest survives table deletion",
-      "request": {
-        "method": "GET",
-        "url": "{{base_url}}/registration/{{registration_id}}"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('200 OK', () => pm.response.to.have.status(200));",
-              "pm.test('table_id is null', () => pm.expect(pm.response.json().table_id).to.eql(null));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Patch registration",
-      "request": {
-        "method": "PATCH",
-        "url": "{{base_url}}/registration/{{registration_id}}",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"amount_of_people\": 3\n}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status 200', () => pm.response.to.have.status(200));",
-              "pm.test('only party size changed', () => pm.expect(pm.response.json().amount_of_people).to.eql(3));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Patch registration (invalid -> 422)",
-      "request": {
-        "method": "PATCH",
-        "url": "{{base_url}}/registration/{{registration_id}}",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"name\": null\n}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status 422', () => pm.response.to.have.status(422));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Create menu item",
-      "request": {
-        "method": "POST",
-        "url": "{{base_url}}/menu-items/",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\"name\": \"Dish {{$timestamp}}\", \"course\": \"main\", \"is_vegetarian\": false}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status 201', () => pm.response.to.have.status(201));",
-              "pm.collectionVariables.set('menu_item_id', pm.response.json().id);"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "List menu items",
-      "request": {
-        "method": "GET",
-        "url": "{{base_url}}/menu-items/",
-        "auth": {
-          "type": "noauth"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status 200', () => pm.response.to.have.status(200));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Get menu item",
-      "request": {
-        "method": "GET",
-        "url": "{{base_url}}/menu-items/{{menu_item_id}}"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status 200', () => pm.response.to.have.status(200));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Update menu item",
-      "request": {
-        "method": "PUT",
-        "url": "{{base_url}}/menu-items/{{menu_item_id}}",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\"name\": \"Dish {{$timestamp}} v2\", \"course\": \"dessert\", \"is_vegetarian\": true}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status 200', () => pm.response.to.have.status(200));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Patch menu item",
-      "request": {
-        "method": "PATCH",
-        "url": "{{base_url}}/menu-items/{{menu_item_id}}",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"is_vegetarian\": false\n}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status 200', () => pm.response.to.have.status(200));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Choose dishes (many-to-many)",
-      "request": {
-        "method": "PUT",
-        "url": "{{base_url}}/registration/{{registration_id}}/menu-items",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\"menu_item_ids\": [{{menu_item_id}}]}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status 200', () => pm.response.to.have.status(200));",
-              "pm.test('one dish', () => pm.expect(pm.response.json().menu_item_ids).to.have.lengthOf(1));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Choose unknown dish (404)",
-      "request": {
-        "method": "PUT",
-        "url": "{{base_url}}/registration/{{registration_id}}/menu-items",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"menu_item_ids\": [\n    999999\n  ]\n}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status 404', () => pm.response.to.have.status(404));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Create contact (one-to-one)",
-      "request": {
-        "method": "POST",
-        "url": "{{base_url}}/contacts/",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\"registration_id\": {{registration_id}}, \"phone\": \"+7 700 123 45 67\", \"email\": \"guest@example.com\"}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status 201', () => pm.response.to.have.status(201));",
-              "pm.collectionVariables.set('contact_id', pm.response.json().id);"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Second contact for same guest (409)",
-      "request": {
-        "method": "POST",
-        "url": "{{base_url}}/contacts/",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\"registration_id\": {{registration_id}}, \"phone\": \"+7 700 000 00 00\"}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status 409', () => pm.response.to.have.status(409));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "List contacts",
-      "request": {
-        "method": "GET",
-        "url": "{{base_url}}/contacts/"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status 200', () => pm.response.to.have.status(200));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Get contact",
-      "request": {
-        "method": "GET",
-        "url": "{{base_url}}/contacts/{{contact_id}}"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status 200', () => pm.response.to.have.status(200));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Update contact",
-      "request": {
-        "method": "PUT",
-        "url": "{{base_url}}/contacts/{{contact_id}}",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\"registration_id\": {{registration_id}}, \"phone\": \"+7 701 000 00 00\"}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status 200', () => pm.response.to.have.status(200));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Patch contact",
-      "request": {
-        "method": "PATCH",
-        "url": "{{base_url}}/contacts/{{contact_id}}",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"notes\": \"Vegetarian\"\n}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status 200', () => pm.response.to.have.status(200));",
-              "pm.test('phone kept', () => pm.expect(pm.response.json().phone).to.eql('+7 701 000 00 00'));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Delete contact",
-      "request": {
-        "method": "DELETE",
-        "url": "{{base_url}}/contacts/{{contact_id}}"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status 204', () => pm.response.to.have.status(204));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Re-create contact (removed with guest)",
-      "request": {
-        "method": "POST",
-        "url": "{{base_url}}/contacts/",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\"registration_id\": {{registration_id}}, \"phone\": \"+7 700 123 45 67\"}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status 201', () => pm.response.to.have.status(201));",
-              "pm.collectionVariables.set('contact_id', pm.response.json().id);"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Delete menu item",
-      "request": {
-        "method": "DELETE",
-        "url": "{{base_url}}/menu-items/{{menu_item_id}}"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status 204', () => pm.response.to.have.status(204));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Delete registration",
-      "request": {
-        "method": "DELETE",
-        "url": "{{base_url}}/registration/{{registration_id}}"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('204 No Content', () => pm.response.to.have.status(204));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Get deleted registration (404)",
-      "request": {
-        "method": "GET",
-        "url": "{{base_url}}/registration/{{registration_id}}"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('404 Not Found', () => pm.response.to.have.status(404));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Contact removed with its guest (404)",
-      "request": {
-        "method": "GET",
-        "url": "{{base_url}}/contacts/{{contact_id}}"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status 404', () => pm.response.to.have.status(404));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Change username",
-      "request": {
-        "method": "PATCH",
-        "url": "{{base_url}}/users/me",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\"username\": \"{{username}}_new\"}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status 200', () => pm.response.to.have.status(200));",
-              "pm.collectionVariables.set('username', pm.response.json().username);"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Change password with wrong current (400)",
-      "request": {
-        "method": "PUT",
-        "url": "{{base_url}}/users/me/password",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"current_password\": \"wrong-password\",\n  \"new_password\": \"another-password-1\"\n}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status 400', () => pm.response.to.have.status(400));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Change password",
-      "request": {
-        "method": "PUT",
-        "url": "{{base_url}}/users/me/password",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\"current_password\": \"{{password}}\", \"new_password\": \"{{password}}-new\"}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status 200', () => pm.response.to.have.status(200));",
-              "pm.collectionVariables.set('old_token', pm.collectionVariables.get('token'));",
-              "pm.collectionVariables.set('token', pm.response.json().access_token);"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Old token is revoked (401)",
-      "request": {
-        "method": "GET",
-        "url": "{{base_url}}/users/me",
-        "auth": {
-          "type": "bearer",
-          "bearer": [
+      "name": "0. Health",
+      "description": "Public health check.",
+      "item": [
+        {
+          "name": "Health check",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
             {
-              "key": "token",
-              "value": "{{old_token}}",
-              "type": "string"
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));"
+                ]
+              }
             }
           ]
         }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status 401', () => pm.response.to.have.status(401));"
-            ]
-          }
-        }
       ]
     },
     {
-      "name": "Log in with new password",
-      "request": {
-        "method": "POST",
-        "url": "{{base_url}}/auth/login",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\"username\": \"{{username}}\", \"password\": \"{{password}}-new\"}"
+      "name": "1. Auth",
+      "description": "Sign up two accounts (both start as guests) and log in. Every run uses fresh usernames, so the collection can be run many times.",
+      "item": [
+        {
+          "name": "Sign up (guest)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/auth/signup",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{guest_username}}\",\n  \"password\": \"{{password}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const run = Date.now().toString(36);",
+                  "pm.collectionVariables.set('run', run);",
+                  "pm.collectionVariables.set('guest_username', 'pm_guest_' + run);",
+                  "pm.collectionVariables.set('organizer_username', 'pm_org_' + run);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created'.trim(), () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test('new accounts are guests', () => pm.expect(b.role).to.eql('guest'));",
+                  "pm.test('no password in response', () => pm.expect(b).to.not.have.property('password_hash'));",
+                  "pm.collectionVariables.set('guest_user_id', b.id);"
+                ]
+              }
+            }
+          ]
         },
-        "auth": {
-          "type": "noauth"
-        }
-      },
-      "event": [
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status 200', () => pm.response.to.have.status(200));",
-              "pm.collectionVariables.set('token', pm.response.json().access_token);"
-            ]
-          }
+          "name": "Sign up with taken username (409)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/auth/signup",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{guest_username}}\",\n  \"password\": \"{{password}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 '.trim(), () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign up with short password (422)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/auth/signup",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"pm_short_{{run}}\",\n  \"password\": \"short\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422 '.trim(), () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Log in with wrong password (401)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{guest_username}}\",\n  \"password\": \"wrong-password\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 '.trim(), () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Log in (guest)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{guest_username}}\",\n  \"password\": \"{{password}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('bearer token', () => { pm.expect(b.token_type).to.eql('bearer'); pm.expect(b.access_token).to.be.a('string'); });",
+                  "pm.collectionVariables.set('guest_token', b.access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Current user (guest)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/users/me",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "pm.test('role is guest', () => pm.expect(pm.response.json().role).to.eql('guest'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign up (future organizer)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/auth/signup",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{organizer_username}}\",\n  \"password\": \"{{password}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created'.trim(), () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('organizer_user_id', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Log in (future organizer)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{organizer_username}}\",\n  \"password\": \"{{password}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('organizer_token', pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Not yet organizer: create venue (403)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/venues/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"x\",\n  \"address\": \"x\",\n  \"booking_time\": \"2027-06-20T18:00:00\",\n  \"max_tables\": 1,\n  \"max_guests\": 1\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 '.trim(), () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
     {
-      "name": "Delete own account",
-      "request": {
-        "method": "DELETE",
-        "url": "{{base_url}}/users/me"
-      },
-      "event": [
+      "name": "2. Admin: users and roles",
+      "description": "Needs an admin account. Set the collection variables admin_username and admin_password first (create the admin with: docker compose exec backend python manage.py set-role <username> admin).",
+      "item": [
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('status 204', () => pm.response.to.have.status(204));"
-            ]
-          }
+          "name": "Log in (admin)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{admin_username}}\",\n  \"password\": \"{{admin_password}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK - set admin_username / admin_password collection variables'.trim(), () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('admin_token', pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Current user is admin",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/users/me",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "pm.test('role is admin', () => pm.expect(pm.response.json().role).to.eql('admin'));",
+                  "pm.collectionVariables.set('admin_user_id', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Promote to organizer",
+          "request": {
+            "method": "PATCH",
+            "url": "{{base_url}}/users/{{organizer_user_id}}/role",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"organizer\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "pm.test('now organizer', () => pm.expect(pm.response.json().role).to.eql('organizer'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Promote with unknown role (422)",
+          "request": {
+            "method": "PATCH",
+            "url": "{{base_url}}/users/{{organizer_user_id}}/role",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"superuser\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422 '.trim(), () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Change own role (409)",
+          "request": {
+            "method": "PATCH",
+            "url": "{{base_url}}/users/{{admin_user_id}}/role",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"guest\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 '.trim(), () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Change role of missing user (404)",
+          "request": {
+            "method": "PATCH",
+            "url": "{{base_url}}/users/999999/role",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"guest\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 '.trim(), () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List users: search, filter, sort, page",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/users/?search={{run}}&role=guest&sort=username&order=desc&page=1&limit=5",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "pm.test('page shape', () => { const b = pm.response.json(); ['items','total','page','limit','pages'].forEach(k => pm.expect(b).to.have.property(k)); });",
+                  "const b = pm.response.json();",
+                  "pm.test('only guests matching the search', () => b.items.forEach(u => { pm.expect(u.role).to.eql('guest'); pm.expect(u.username).to.include(pm.collectionVariables.get('run')); }));",
+                  "pm.test('finds the guest account', () => pm.expect(b.items.map(u => u.username)).to.include(pm.collectionVariables.get('guest_username')));",
+                  "pm.test('limit applied', () => { pm.expect(b.limit).to.eql(5); pm.expect(b.items.length).to.be.at.most(5); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Guest cannot list users (403)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/users/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 '.trim(), () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Organizer cannot list users (403)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/users/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 '.trim(), () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Permissions",
+      "description": "Who may do what: no token 401, wrong role 403.",
+      "item": [
+        {
+          "name": "No token: list registrations (401)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/registration/",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 '.trim(), () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "No token: create venue (401)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/venues/",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"x\",\n  \"address\": \"x\",\n  \"booking_time\": \"2027-06-20T18:00:00\",\n  \"max_tables\": 1,\n  \"max_guests\": 1\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 '.trim(), () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "No token: own RSVP (401)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/rsvp",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 '.trim(), () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Guest: list registrations (403)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/registration/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 '.trim(), () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Guest: list contacts (403)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/contacts/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 '.trim(), () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Guest: delete menu item (403)",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/menu-items/1",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 '.trim(), () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Guest: update table (403)",
+          "request": {
+            "method": "PATCH",
+            "url": "{{base_url}}/tables/1",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"capacity\": 10\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 '.trim(), () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Organizer: list registrations",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/registration/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "pm.test('page shape', () => { const b = pm.response.json(); ['items','total','page','limit','pages'].forEach(k => pm.expect(b).to.have.property(k)); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin: list registrations",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/registration/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Public lists: search, filter, sort, paging",
+      "description": "Public GETs need no token. Every list takes page, limit (max 100), sort and order.",
+      "item": [
+        {
+          "name": "Venues sorted by date, page 1 of 3",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/venues/?sort=booking_time&order=asc&page=1&limit=3",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "pm.test('page shape', () => { const b = pm.response.json(); ['items','total','page','limit','pages'].forEach(k => pm.expect(b).to.have.property(k)); });",
+                  "const b = pm.response.json();",
+                  "pm.test('at most 3 items', () => pm.expect(b.items.length).to.be.at.most(3));",
+                  "pm.test('sorted by booking_time', () => { const t = b.items.map(v => v.booking_time); pm.expect(t).to.eql([...t].sort()); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Venues: search by city",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/venues/?search=almaty",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "pm.test('every venue matches', () => pm.response.json().items.forEach(v => pm.expect((v.name + v.address).toLowerCase()).to.include('almaty')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Venues: booked in June 2027, 100+ guests",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/venues/?booked_from=2027-06-01T00:00:00&booked_to=2027-06-30T23:59:59&min_guests=100",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "pm.test('filters applied', () => pm.response.json().items.forEach(v => { pm.expect(v.booking_time >= '2027-06-01').to.be.true; pm.expect(v.max_guests).to.be.at.least(100); }));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Venues: unknown sort field (422)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/venues/?sort=password",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422 '.trim(), () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Venues: page 0 (422)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/venues/?page=0",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422 '.trim(), () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Venues: limit over 100 (422)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/venues/?limit=500",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422 '.trim(), () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Menu: vegetarian mains",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/menu-items/?course=main&vegetarian=true&sort=name",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "pm.test('only vegetarian mains', () => pm.response.json().items.forEach(m => { pm.expect(m.course).to.eql('main'); pm.expect(m.is_vegetarian).to.be.true; }));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tables: with free seats, by capacity desc",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/tables/?available=true&sort=capacity&order=desc",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "const items = pm.response.json().items;",
+                  "pm.test('free seats', () => items.forEach(t => pm.expect(t.seats_taken).to.be.below(t.capacity)));",
+                  "pm.test('capacity descending', () => { const c = items.map(t => t.capacity); pm.expect(c).to.eql([...c].sort((a, b) => b - a)); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Organizer: venues and tables",
+      "description": "Full CRUD; venue limits are enforced with 409.",
+      "item": [
+        {
+          "name": "Create venue",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/venues/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Hall {{run}}\",\n  \"address\": \"1 Test St, Almaty\",\n  \"booking_time\": \"2027-06-20T18:00:00\",\n  \"max_tables\": 5,\n  \"max_guests\": 10\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created'.trim(), () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('venue_id', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create venue (invalid -> 422)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/venues/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Hall {{run}}\",\n  \"address\": \"1 Test St, Almaty\",\n  \"booking_time\": \"2027-06-20T18:00:00\",\n  \"max_tables\": 5,\n  \"max_guests\": 0\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422 '.trim(), () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get venue",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/venues/{{venue_id}}",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "pm.test('no tables yet', () => pm.expect(pm.response.json().tables_count).to.eql(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get missing venue (404)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/venues/999999",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 '.trim(), () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update venue (PUT)",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/venues/{{venue_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Hall {{run}}\",\n  \"address\": \"2 Test St, Almaty\",\n  \"booking_time\": \"2027-06-20T18:00:00\",\n  \"max_tables\": 5,\n  \"max_guests\": 10\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "pm.test('address changed', () => pm.expect(pm.response.json().address).to.eql('2 Test St, Almaty'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Patch venue",
+          "request": {
+            "method": "PATCH",
+            "url": "{{base_url}}/venues/{{venue_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Palace {{run}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "pm.test('renamed', () => pm.expect(pm.response.json().name).to.eql('Postman Palace {{run}}'.replace('{{run}}', pm.collectionVariables.get('run'))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create table",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/tables/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"PM-{{run}}\",\n  \"capacity\": 4,\n  \"venue_id\": \"{{venue_id}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created'.trim(), () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('table_id', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create table over venue capacity (409)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/tables/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"PM-big-{{run}}\",\n  \"capacity\": 8,\n  \"venue_id\": \"{{venue_id}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 '.trim(), () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create table with duplicate name (409)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/tables/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"PM-{{run}}\",\n  \"capacity\": 2\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 '.trim(), () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create table (invalid capacity -> 422)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/tables/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"PM-zero-{{run}}\",\n  \"capacity\": 0\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422 '.trim(), () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List tables in venue",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/venues/{{venue_id}}/tables",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "pm.test('one table', () => pm.expect(pm.response.json().length).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List tables: filter by venue and search",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/tables/?venue_id={{venue_id}}&search=pm-&placed=true",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "pm.test('one match', () => pm.expect(pm.response.json().total).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get table",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/tables/{{table_id}}",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get missing table (404)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/tables/999999",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 '.trim(), () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update table (PUT)",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/tables/{{table_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"PM-{{run}}\",\n  \"capacity\": 6,\n  \"venue_id\": \"{{venue_id}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "pm.test('capacity 6', () => pm.expect(pm.response.json().capacity).to.eql(6));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Patch table",
+          "request": {
+            "method": "PATCH",
+            "url": "{{base_url}}/tables/{{table_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"capacity\": 5\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "pm.test('capacity 5', () => pm.expect(pm.response.json().capacity).to.eql(5));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6. Organizer: menu",
+      "description": "",
+      "item": [
+        {
+          "name": "Create menu item",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/menu-items/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman pilaf {{run}}\",\n  \"course\": \"main\",\n  \"is_vegetarian\": true\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created'.trim(), () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('menu_item_id', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create duplicate dish (409)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/menu-items/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman pilaf {{run}}\",\n  \"course\": \"main\",\n  \"is_vegetarian\": true\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 '.trim(), () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create dish with unknown course (422)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/menu-items/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"x {{run}}\",\n  \"course\": \"snack\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422 '.trim(), () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get menu item",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/menu-items/{{menu_item_id}}",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update menu item (PUT)",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/menu-items/{{menu_item_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman pilaf {{run}}\",\n  \"course\": \"dessert\",\n  \"is_vegetarian\": true\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "pm.test('dessert', () => pm.expect(pm.response.json().course).to.eql('dessert'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Patch menu item",
+          "request": {
+            "method": "PATCH",
+            "url": "{{base_url}}/menu-items/{{menu_item_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"is_vegetarian\": false\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "pm.test('not vegetarian', () => pm.expect(pm.response.json().is_vegetarian).to.be.false);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List menu: search",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/menu-items/?search={{run}}",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "pm.test('finds the dish', () => pm.expect(pm.response.json().total).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "7. Organizer: guests, seating, dishes, contacts",
+      "description": "RSVPs entered by organizers, seating (1-N), dishes (M-N) and contact details (1-1).",
+      "item": [
+        {
+          "name": "Create registration",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/registration/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman\",\n  \"surname\": \"Guest{{run}}\",\n  \"attending\": true,\n  \"amount_of_people\": 2\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created'.trim(), () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test('not owned by an account', () => pm.expect(b.user_id).to.eql(null));",
+                  "pm.collectionVariables.set('registration_id', b.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create registration (not attending)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/registration/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Absent\",\n  \"surname\": \"Guest{{run}}\",\n  \"attending\": false,\n  \"amount_of_people\": 3\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created'.trim(), () => pm.response.to.have.status(201));",
+                  "pm.test('party forced to 0', () => pm.expect(pm.response.json().amount_of_people).to.eql(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create registration (invalid -> 422)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/registration/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman\",\n  \"surname\": \"Guest{{run}}\",\n  \"attending\": true,\n  \"amount_of_people\": 0\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422 '.trim(), () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List registrations: search + attending filter",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/registration/?search={{run}}&attending=true",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "pm.test('page shape', () => { const b = pm.response.json(); ['items','total','page','limit','pages'].forEach(k => pm.expect(b).to.have.property(k)); });",
+                  "const b = pm.response.json();",
+                  "pm.test('one attending match', () => { pm.expect(b.total).to.eql(1); pm.expect(b.items[0].attending).to.be.true; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List registrations: sort by name desc",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/registration/?search={{run}}&sort=name&order=desc",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "const names = pm.response.json().items.map(r => r.name);",
+                  "pm.test('names descending', () => pm.expect(names).to.eql([...names].sort().reverse()));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get registration",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/registration/{{registration_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get missing registration (404)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/registration/999999",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 '.trim(), () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update registration (PUT)",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/registration/{{registration_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman\",\n  \"surname\": \"Guest{{run}}\",\n  \"attending\": true,\n  \"amount_of_people\": 3\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "pm.test('party 3', () => pm.expect(pm.response.json().amount_of_people).to.eql(3));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Patch registration",
+          "request": {
+            "method": "PATCH",
+            "url": "{{base_url}}/registration/{{registration_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount_of_people\": 2\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "pm.test('party 2', () => pm.expect(pm.response.json().amount_of_people).to.eql(2));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Patch registration (invalid -> 422)",
+          "request": {
+            "method": "PATCH",
+            "url": "{{base_url}}/registration/{{registration_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount_of_people\": 99\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422 '.trim(), () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Seat guest at table",
+          "request": {
+            "method": "PATCH",
+            "url": "{{base_url}}/registration/{{registration_id}}/table",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"table_id\": \"{{table_id}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "pm.test('seated', () => pm.expect(pm.response.json().table_id).to.eql(Number(pm.collectionVariables.get('table_id'))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Seat at missing table (404)",
+          "request": {
+            "method": "PATCH",
+            "url": "{{base_url}}/registration/{{registration_id}}/table",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"table_id\": 999999\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 '.trim(), () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List guests at table",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/tables/{{table_id}}/registrations",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "pm.test('one guest', () => pm.expect(pm.response.json().length).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List registrations: seated at table",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/registration/?table_id={{table_id}}&seated=true",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "pm.test('one guest', () => pm.expect(pm.response.json().total).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Party too big for table (409)",
+          "request": {
+            "method": "PATCH",
+            "url": "{{base_url}}/registration/{{registration_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount_of_people\": 9\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 '.trim(), () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Choose dishes (many-to-many)",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/registration/{{registration_id}}/menu-items",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"menu_item_ids\": [\n    \"{{menu_item_id}}\"\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "pm.test('dish chosen', () => pm.expect(pm.response.json().menu_item_ids).to.eql([Number(pm.collectionVariables.get('menu_item_id'))]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Choose unknown dish (404)",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/registration/{{registration_id}}/menu-items",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"menu_item_ids\": [\n    999999\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 '.trim(), () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create contact (one-to-one)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/contacts/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"registration_id\": \"{{registration_id}}\",\n  \"phone\": \"+7 700 123 45 67\",\n  \"email\": \"pm{{run}}@example.com\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created'.trim(), () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('contact_id', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Second contact for same guest (409)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/contacts/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"registration_id\": \"{{registration_id}}\",\n  \"phone\": \"+7 700 000 00 00\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 '.trim(), () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List contacts: search + has_email",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/contacts/?search=pm{{run}}&has_email=true",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "pm.test('one match', () => pm.expect(pm.response.json().total).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get contact",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/contacts/{{contact_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update contact (PUT)",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/contacts/{{contact_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"registration_id\": \"{{registration_id}}\",\n  \"phone\": \"+7 700 765 43 21\",\n  \"notes\": \"No nuts\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Patch contact",
+          "request": {
+            "method": "PATCH",
+            "url": "{{base_url}}/contacts/{{contact_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"new@example.com\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "pm.test('email set', () => pm.expect(pm.response.json().email).to.eql('new@example.com'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete contact",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/contacts/{{contact_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 '.trim(), () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Re-create contact",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/contacts/",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"registration_id\": \"{{registration_id}}\",\n  \"phone\": \"+7 700 123 45 67\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created'.trim(), () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('contact_id', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "8. Guest: own RSVP",
+      "description": "A guest account manages only its own RSVP through /rsvp.",
+      "item": [
+        {
+          "name": "Own RSVP before answering (404)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/rsvp",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 '.trim(), () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Send RSVP (create)",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/rsvp",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Self\",\n  \"surname\": \"Rsvp{{run}}\",\n  \"attending\": true,\n  \"amount_of_people\": 2,\n  \"menu_item_ids\": [\n    \"{{menu_item_id}}\"\n  ],\n  \"contact\": {\n    \"phone\": \"+7 701 111 22 33\",\n    \"email\": \"self{{run}}@example.com\"\n  }\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created'.trim(), () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test('owned by the guest', () => pm.expect(b.user_id).to.eql(Number(pm.collectionVariables.get('guest_user_id'))));",
+                  "pm.test('dish and contact saved', () => { pm.expect(b.menu_item_ids.length).to.eql(1); pm.expect(b.contact.phone).to.eql('+7 701 111 22 33'); });",
+                  "pm.collectionVariables.set('rsvp_id', b.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get own RSVP",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/rsvp",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update RSVP (party 3, no contact)",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/rsvp",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Self\",\n  \"surname\": \"Rsvp{{run}}\",\n  \"attending\": true,\n  \"amount_of_people\": 3,\n  \"menu_item_ids\": [\n    \"{{menu_item_id}}\"\n  ],\n  \"contact\": null\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('updated', () => { pm.expect(b.amount_of_people).to.eql(3); pm.expect(b.contact).to.eql(null); });",
+                  "pm.test('same RSVP', () => pm.expect(b.id).to.eql(Number(pm.collectionVariables.get('rsvp_id'))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update RSVP (invalid -> 422)",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/rsvp",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Self\",\n  \"surname\": \"Rsvp{{run}}\",\n  \"attending\": true,\n  \"amount_of_people\": 0,\n  \"menu_item_ids\": [\n    \"{{menu_item_id}}\"\n  ],\n  \"contact\": {\n    \"phone\": \"+7 701 111 22 33\",\n    \"email\": \"self{{run}}@example.com\"\n  }\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422 '.trim(), () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Guest cannot seat themselves (403)",
+          "request": {
+            "method": "PATCH",
+            "url": "{{base_url}}/registration/{{rsvp_id}}/table",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"table_id\": \"{{table_id}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 '.trim(), () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Organizer finds the self-RSVP",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/registration/?search=rsvp{{run}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "pm.test('owned by an account', () => pm.expect(pm.response.json().items[0].user_id).to.not.eql(null));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Organizer seats the guest",
+          "request": {
+            "method": "PATCH",
+            "url": "{{base_url}}/registration/{{rsvp_id}}/table",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"table_id\": \"{{table_id}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Guest sees their table",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/rsvp",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "pm.test('table name shown', () => pm.expect(pm.response.json().table_name).to.eql('PM-' + pm.collectionVariables.get('run')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Declining frees the seat",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/rsvp",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Self\",\n  \"surname\": \"Rsvp{{run}}\",\n  \"attending\": false,\n  \"amount_of_people\": 2,\n  \"menu_item_ids\": [\n    \"{{menu_item_id}}\"\n  ],\n  \"contact\": {\n    \"phone\": \"+7 701 111 22 33\",\n    \"email\": \"self{{run}}@example.com\"\n  }\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('unseated, no dishes', () => { pm.expect(b.table_id).to.eql(null); pm.expect(b.menu_item_ids).to.eql([]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Withdraw RSVP",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/rsvp",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 '.trim(), () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Own RSVP after withdrawing (404)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/rsvp",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 '.trim(), () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "9. Organizer: deleting",
+      "description": "Delete rules: venue with tables 409, table deletion unseats guests, cascades.",
+      "item": [
+        {
+          "name": "Delete venue with tables (409)",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/venues/{{venue_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 '.trim(), () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete table",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/tables/{{table_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 '.trim(), () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get deleted table (404)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/tables/{{table_id}}",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 '.trim(), () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Guest survives table deletion",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/registration/{{registration_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "pm.test('unseated', () => pm.expect(pm.response.json().table_id).to.eql(null));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete venue",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/venues/{{venue_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 '.trim(), () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get deleted venue (404)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/venues/{{venue_id}}",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 '.trim(), () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete menu item",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/menu-items/{{menu_item_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 '.trim(), () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete registration",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/registration/{{registration_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 '.trim(), () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get deleted registration (404)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/registration/{{registration_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 '.trim(), () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Contact removed with its guest (404)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/contacts/{{contact_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 '.trim(), () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete the not-attending registration",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/registration/?search={{run}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "const left = pm.response.json().items;",
+                  "left.forEach(r => pm.sendRequest({ url: pm.collectionVariables.get('base_url') + '/registration/' + r.id, method: 'DELETE', header: { Authorization: 'Bearer ' + pm.collectionVariables.get('organizer_token') } }, (err, res) => pm.test('deleted ' + r.id, () => pm.expect(res.code).to.eql(204))));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "10. Account: logout, password, delete",
+      "description": "",
+      "item": [
+        {
+          "name": "Change username",
+          "request": {
+            "method": "PATCH",
+            "url": "{{base_url}}/users/me",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"pm_renamed_{{run}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('guest_username', pm.response.json().username);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Change password with wrong current (400)",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/users/me/password",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"current_password\": \"wrong-password\",\n  \"new_password\": \"Another-Pass-2\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 '.trim(), () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Change password",
+          "request": {
+            "method": "PUT",
+            "url": "{{base_url}}/users/me/password",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"current_password\": \"{{password}}\",\n  \"new_password\": \"Another-Pass-2\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('old_token', pm.collectionVariables.get('guest_token'));",
+                  "pm.collectionVariables.set('guest_token', pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Old token is revoked (401)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/users/me",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{old_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 '.trim(), () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Log in with new password",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{guest_username}}\",\n  \"password\": \"Another-Pass-2\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('guest_token', pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Log out",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/auth/logout",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 '.trim(), () => pm.response.to.have.status(204));",
+                  "pm.collectionVariables.set('old_token', pm.collectionVariables.get('guest_token'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logged-out token is rejected (401)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/users/me",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{old_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 '.trim(), () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Log in again",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{guest_username}}\",\n  \"password\": \"Another-Pass-2\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK'.trim(), () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('guest_token', pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete own account",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/users/me",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{guest_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 '.trim(), () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Deleted account cannot log in (401)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/auth/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{guest_username}}\",\n  \"password\": \"Another-Pass-2\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 '.trim(), () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin cannot delete self via /users/{id} (409)",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/users/{{admin_user_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 '.trim(), () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin deletes the organizer account",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/users/{{organizer_user_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 '.trim(), () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Deleted organizer's token is rejected (401)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/users/me",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{organizer_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 '.trim(), () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
         }
       ]
     }
-  ],
-  "auth": {
-    "type": "bearer",
-    "bearer": [
-      {
-        "key": "token",
-        "value": "{{token}}",
-        "type": "string"
-      }
-    ]
-  }
+  ]
 }

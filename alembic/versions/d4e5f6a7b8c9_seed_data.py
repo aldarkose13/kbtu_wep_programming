@@ -1,18 +1,17 @@
-"""seed at least 10 records into every table
+"""seed at least 10 records into every data table (no user accounts)
 
 Revision ID: d4e5f6a7b8c9
 Revises: c3d4e5f6a7b8
 Create Date: 2026-11-29 12:30:00.000000
 
 Seed rows are only linked to other seed rows, so data already in the database
-is left untouched.
+is left untouched. No accounts are seeded: users sign up through the app, and
+the first admin is promoted with `python manage.py set-role <username> admin`.
 """
-import os
 from datetime import datetime
 from typing import Sequence, Union
 
 from alembic import op
-import bcrypt
 import sqlalchemy as sa
 
 
@@ -21,9 +20,6 @@ down_revision: Union[str, Sequence[str], None] = 'c3d4e5f6a7b8'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
-
-USERNAMES = ["demo_aigerim", "demo_daniyar", "demo_madina", "demo_arman", "demo_dana",
-             "demo_timur", "demo_aliya", "demo_nurlan", "demo_kamila", "demo_yerlan"]
 
 VENUES = [  # name, address
     ("Grand Hall", "1 Abay Ave, Almaty"), ("Silk Road Palace", "24 Dostyk Ave, Almaty"),
@@ -65,12 +61,6 @@ def unused_name(table_name: str, name: str) -> str:
 
 
 def upgrade() -> None:
-    # No password is hardcoded: without SEED_USER_PASSWORD the demo users get a random one.
-    password = os.environ.get("SEED_USER_PASSWORD") or os.urandom(24).hex()
-    for username in USERNAMES:
-        password_hash = bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
-        insert('users', username=username, password_hash=password_hash)
-
     venue_ids = [
         insert('venues', name=name, address=address, booking_time=datetime(2027, 6, i + 1, 18, 0),
                max_tables=20, max_guests=200)
@@ -114,7 +104,6 @@ def downgrade() -> None:
     def delete(sql: str, values: list) -> None:
         bind.execute(sa.text(sql).bindparams(sa.bindparam("v", expanding=True)), {"v": values})
 
-    delete("DELETE FROM users WHERE username IN :v", USERNAMES)
     delete("DELETE FROM registrations WHERE name || ' ' || surname IN :v",
            [f"{name} {surname}" for name, surname, _ in GUESTS])
     delete("DELETE FROM menu_items WHERE name IN :v", [item[0] for item in MENU])

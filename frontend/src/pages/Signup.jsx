@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api } from '../api'
-import { ErrorMessage } from '../ui'
+import { signup } from '../services/authService'
+import { ErrorMessage } from '../components/ui'
 
 export default function Signup() {
   const navigate = useNavigate()
@@ -16,10 +16,7 @@ export default function Signup() {
     setError('')
     setBusy(true)
     try {
-      const user = await api('/auth/signup', {
-        method: 'POST',
-        body: { username: form.username, password: form.password },
-      })
+      const user = await signup(form.username, form.password)
       navigate('/login', { state: { username: user.username } })
     } catch (e) {
       setError(e.message)
@@ -30,6 +27,7 @@ export default function Signup() {
   return (
     <form onSubmit={submit} className="card">
       <h1>Sign up</h1>
+      <p className="muted">New accounts are guest accounts: you can RSVP and manage your own answer.</p>
       <label>Username (letters, digits, dot, dash, underscore)
         <input required minLength={3} maxLength={50} autoComplete="username" {...field('username')} />
       </label>

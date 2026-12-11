@@ -75,8 +75,14 @@ class Registration(Base):
     table_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("tables.id", ondelete="SET NULL"), nullable=True
     )
+    # Set when a guest account made this RSVP itself (one RSVP per account);
+    # null for RSVPs that organizers entered by hand.
+    user_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=True, unique=True
+    )
 
     table: Mapped[Optional[Table]] = relationship(back_populates="registrations")
+    user: Mapped[Optional["User"]] = relationship(back_populates="registration")
 
     # One-to-one: contact_infos.registration_id is unique.
     contact: Mapped[Optional["ContactInfo"]] = relationship(
@@ -90,6 +96,10 @@ class Registration(Base):
     @property
     def menu_item_ids(self) -> list[int]:
         return [item.id for item in self.menu_items]
+
+    @property
+    def table_name(self) -> Optional[str]:
+        return self.table.name if self.table else None
 
 
 class ContactInfo(Base):
@@ -124,5 +134,19 @@ class User(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     username: Mapped[str] = mapped_column(String(50), unique=True)
     password_hash: Mapped[str] = mapped_column(String(100))
+    # guest < organizer < admin (see security.ROLES). Everyone signs up as a guest.
+    role: Mapped[str] = mapped_column(String(20), server_default="guest")
     token_version: Mapped[int] = mapped_column(Integer, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    # The guest's own RSVP; deleting the account deletes it (ON DELETE CASCADE).
+    registration: Mapped[Optional[Registration]] = relationship(
+        back_populates="user", passive_deletes=True
+    )
+
+
+class RevokedToken(Base):
+    """Tokens ended by logout. Rows can be removed once `expires_at` has passed."""
+    __tablename__ = "revoked_tokens"
+    jti: Mapped[str] = mapped_column(String(36), primary_key=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, index=True)

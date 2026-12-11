@@ -3,33 +3,41 @@
 A wedding guest manager: venues, tables, guests, their contact details and dish choices,
 behind JWT authentication.
 
-## What was added, and where
+## Roles
 
-| Requirement | What was added | Where |
-|---|---|---|
-| 3+ entities with 1-1, 1-N, M-N | **1-1:** `Registration` ↔ `ContactInfo` (new). **1-N:** `Venue` → `Table` → `Registration` (existing). **M-N:** `Registration` ↔ `MenuItem` (new) via `registration_menu_items`. Also `User` for accounts | `orm/models.py`, `alembic/versions/c3d4e5f6a7b8_add_users_contacts_menu.py` |
-| 10+ records in every table | Data migration that runs on startup and keeps existing rows | `alembic/versions/d4e5f6a7b8c9_seed_data.py` |
-| Full CRUD | CRUD for menu items and contacts; dish selection endpoint | `routers/menu_items.py`, `routers/contacts.py`, `routers/registration.py` |
-| PATCH | Partial update for every entity, validated by the same rules as PUT | `routers/`, `pydantic_models/request/patch_request.py`, `merge_patch` in `routers/common.py` |
-| Public GET, protected writes | Venue, table and menu GETs are public; writes and guest data need a token | `AUTH` dependency in `routers/` |
-| Signup, login, JWT | bcrypt password hashes; expiring tokens, revoked on password change | `security.py`, `routers/auth.py`, `pydantic_models/request/auth_request.py`, `pydantic_models/response/auth_out.py` |
-| Current user, update username, change password | `GET`, `PATCH`, `DELETE /users/me`; `PUT /users/me/password` | `routers/users.py`, `frontend/src/pages/Profile.jsx` |
-| Frontend with 2+ protected routes | `/profile` and `/guests` (guest manager); public home, login, signup | `frontend/src/main.jsx`, `frontend/src/pages/` |
-| API errors, loading states, JWT handling | One fetch wrapper, session context, route guard, retry buttons | `frontend/src/api.js`, `frontend/src/auth.jsx`, `frontend/src/ui.jsx` |
-| Three Docker Compose services | `frontend` (nginx) added next to `backend` and `db`; backend healthcheck | `docker-compose.yaml`, `frontend/Dockerfile`, `frontend/nginx.conf` |
-| Configuration | `JWT_SECRET`, `JWT_EXPIRE_MINUTES`, `SEED_USER_PASSWORD`; `pyjwt`, `bcrypt` | `.env.example`, `requirements.txt` |
-| API tests and docs | Requests for auth, 401s, PATCH, 1-1 and M-N | `postman/`, `API.md`, this file |
+| Role | Who | What they see and can do |
+|------|-----|--------------------------|
+| Visitor (not logged in) | anyone | Home page with the venues and the menu (filter by course); sign up, log in |
+| `guest` | every new account | Their own RSVP: attending, party size, dishes, contact details; see their table; change or withdraw it; manage their account |
+| `organizer` | people running the wedding | Overview dashboard; guests (all RSVPs) with seating; contacts; venues; tables; menu |
+| `admin` | site owner | Everything an organizer can, plus the Users page: search accounts, change roles, delete accounts |
 
-### Behaviour changes from the previous version
+New accounts are always guests. **Creating the first admin** (no admin or demo account ships with the project):
 
-- `/registration/*` and `GET /tables/{id}/registrations` now require a token, because they expose guest data.
-- Creating, changing or deleting data now requires a token, so guests can no longer RSVP anonymously.
-- Registration responses now include `contact` and `menu_item_ids`.
-- Setting a guest to not attending now clears their dishes as well as their seat.
+1. Sign up in the web app with the account that should become admin.
+2. Run `docker compose exec backend python manage.py set-role <username> admin`.
+3. Log in again; the **Users** page appears. From there, make the wedding organizers `organizer`.
+
+## End-term requirements, and where they are
+
+| Requirement | Where |
+|---|---|
+| Client-side frontend, REST API, relational DB | `frontend/` (React + Vite, nginx), `routers/` (FastAPI), PostgreSQL 16 |
+| 3+ models with relationships, ORM | 7 SQLAlchemy models in `orm/models.py`: 1-1 (User–own RSVP, RSVP–Contact), 1-N (Venue–Table–RSVP), M-N (RSVP–MenuItem); Alembic migrations |
+| 12+ meaningful endpoints | 48 endpoints, see [API.md](API.md) |
+| Validation, status codes, errors | Pydantic models in `pydantic_models/`; 201/204/400/401/403/404/409/422/500; `commit_or_500` in `routers/common.py` |
+| Signup, login, logout, protected routes/endpoints, permissions | `routers/auth.py` (logout revokes the token), `security.py` (`require_role`), `ProtectedRoute` in `frontend/src/auth.jsx` |
+| Visitors vs logged-in users differ | `frontend/src/pages/Home.jsx`, role-based navigation in `frontend/src/main.jsx` |
+| Filtering, search, sorting, pagination (query params) | `paginate` / `Paging` in `routers/common.py`; every list endpoint |
+| Frontend create / view / edit / delete | Guests, Venues, Tables, Menu, Users, My RSVP, Profile pages in `frontend/src/pages/` |
+| API services separated from UI | `frontend/src/services/*.js`; components never call `fetch` |
+| Routes and query params survive reload | `frontend/src/hooks/useUrlParams.js`: search, filters, sort, page and the open form are in the URL; nginx `try_files` serves deep links |
+| API docs and Postman collection | [API.md](API.md), Swagger UI at `/docs`, `postman/Wedding_RSVP.postman_collection.json` |
+| Docker | `docker-compose.yaml` with `db`, `backend`, `frontend`, healthchecks, named volume |
+| No secrets or demo credentials | `.env` is git-ignored; no seeded accounts; the first admin is promoted with `manage.py` |
 
 ### Known limitations
 
-- There are no roles: signup is open, and every logged-in user can manage all wedding data.
 - The frontend stores the token in `localStorage`, which any script on the page could read.
 - The stack serves plain HTTP and is meant for local use.
 
@@ -60,14 +68,20 @@ Key points:
 ├── docker-compose.yaml        # frontend, backend, db
 ├── Dockerfile                 # backend image
 ├── main.py                    # FastAPI app
-├── security.py                # passwords, JWT, current user
-├── routers/                   # auth, users, registration, contacts, menu_items, tables, venues
+├── manage.py                  # server-side commands: set-role, list-users
+├── security.py                # passwords, JWT, logout check, roles
+├── routers/                   # auth, users, rsvp, registration, contacts, menu_items, tables, venues
 ├── orm/                       # database.py, models.py
 ├── pydantic_models/           # request/ and response/ schemas
 ├── alembic/versions/          # schema and seed migrations
 ├── frontend/
 │   ├── Dockerfile, nginx.conf
-│   └── src/                   # api.js, auth.jsx, ui.jsx, main.jsx, pages/
+│   └── src/
+│       ├── services/          # all HTTP calls (http.js + one module per resource)
+│       ├── hooks/             # useFetch, useUrlParams (state in the URL)
+│       ├── components/        # shared UI: list controls, pagination, RSVP form fields
+│       ├── pages/             # one component per route
+│       └── auth.jsx, main.jsx # session, role checks, routes
 ├── postman/                   # Postman collection
 ├── API.md                     # API documentation
 └── .env.example               # configuration template (.env is not committed)
@@ -87,7 +101,6 @@ source code, and `.env` is excluded by both `.gitignore` and `.dockerignore`.
 | `DB_PORT`           | DB port seen by the backend          | `5432`                   |
 | `JWT_SECRET`        | Signs tokens; required, 32+ characters | placeholder, replace it |
 | `JWT_EXPIRE_MINUTES` | Token lifetime                      | `60`                     |
-| `SEED_USER_PASSWORD` | Demo users' password, read when the seed first runs | `DemoPass123!` |
 
 > **Important:** Postgres reads `POSTGRES_USER` / `POSTGRES_PASSWORD` only when the
 > `pgdata` volume is first created. If you change them later, run
@@ -112,12 +125,12 @@ report it is running:
 - API: http://localhost:8000
 - Interactive docs (Swagger UI): http://localhost:8000/docs (paste a token into **Authorize**)
 
-Demo accounts: `demo_aigerim`, `demo_daniyar`, `demo_madina`, `demo_arman`, `demo_dana`,
-`demo_timur`, `demo_aliya`, `demo_nurlan`, `demo_kamila`, `demo_yerlan`, all with the password in
-`SEED_USER_PASSWORD`. If that variable is empty they get a random password; use Sign up instead.
+Then create your admin account as described under [Roles](#roles).
+The database is seeded with sample venues, tables, guests and dishes, but no user accounts.
 
-**Upgrading an existing checkout:** add the three new variables to `.env`, then run
-`docker compose up --build` (`--build` is required).
+**Upgrading an existing checkout:** run `docker compose up --build` (`--build` is required). The
+new migration adds roles and removes the demo accounts of older versions; `SEED_USER_PASSWORD`
+is no longer used and can be deleted from `.env`.
 
 Stop with `Ctrl+C` or `docker compose down` (data is kept).
 
@@ -125,12 +138,14 @@ Stop with `Ctrl+C` or `docker compose down` (data is kept).
 
 Full reference: [API.md](API.md). Postman collection:
 [postman/Wedding_RSVP.postman_collection.json](postman/Wedding_RSVP.postman_collection.json)
-(import it and run the requests in order; it signs up its own user).
+(import it, set the `admin_username` and `admin_password` collection variables to your admin
+account, and run the whole collection; it creates its own guest and organizer accounts and deletes
+everything it created at the end).
 
 ```bash
 curl http://localhost:8000/venues/            # public
 curl -X POST http://localhost:8000/auth/login -H "Content-Type: application/json" \
-  -d '{"username":"demo_aigerim","password":"DemoPass123!"}'
+  -d '{"username":"<your username>","password":"<your password>"}'
 curl http://localhost:8000/registration/ -H "Authorization: Bearer <access_token>"
 ```
 
@@ -143,7 +158,7 @@ http://localhost:5173 and proxies `/api` to port 8000.
 
 ```bash
 docker compose up -d --build
-curl -X PATCH http://localhost:8000/venues/1 -H "Authorization: Bearer <access_token>" \
+curl -X PATCH http://localhost:8000/venues/1 -H "Authorization: Bearer <organizer token>" \
   -H "Content-Type: application/json" -d '{"name":"Renamed"}'
 
 docker compose down            # removes containers, keeps the volume
@@ -213,4 +228,5 @@ docker compose build --no-cache    # rebuild the backend image
 | `password authentication failed` | See *Inspecting the database* |
 | `relation "registrations" does not exist` | The migration did not run; check `docker compose logs backend` and that `alembic/versions/` contains the migration |
 | `No module named 'bcrypt'` in backend logs | Old backend image: run `docker compose up --build` |
+| `403` on organizer pages | Your account is a guest; an admin must change its role (see *Roles*) |
 | Backend exits at start with `KeyError` | A variable is missing from `.env`; compare with `.env.example` |

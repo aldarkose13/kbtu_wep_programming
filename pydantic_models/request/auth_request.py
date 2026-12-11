@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel, Field, field_validator
 
 
@@ -28,6 +30,11 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=200)
 
     _lower = field_validator("username")(normalize_username)
+
+
+class RoleRequest(BaseModel):
+    """Body of PATCH /users/{id}/role (admin only)."""
+    role: Literal["guest", "organizer", "admin"]
 
 
 class PasswordChangeRequest(BaseModel):

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth'
-import { ErrorMessage } from '../ui'
+import { ErrorMessage } from '../components/ui'
 
 export default function Login() {
   const { user, login } = useAuth()
@@ -10,7 +10,7 @@ export default function Login() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
-  if (user) return <Navigate to={location.state?.from ?? '/profile'} replace />
+  if (user) return <Navigate to={location.state?.from ?? '/'} replace />
 
   const submit = async (event) => {
     event.preventDefault()

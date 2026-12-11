@@ -1,15 +1,21 @@
-"""Contact details are personal data, so every route (including GET) requires a token."""
-from fastapi import APIRouter, HTTPException, Response
-from sqlalchemy import select
+"""Contact details are personal data: organizers and admins only (guests edit theirs via /rsvp)."""
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, HTTPException, Query, Response
+from sqlalchemy import or_, select
 
 from orm.models import ContactInfo, Registration
 from pydantic_models.request.contact_request import ContactRequest
 from pydantic_models.request.patch_request import ContactPatch
 from pydantic_models.response.contact_out import ContactOut
-from routers.common import DbSession, commit_or_500, merge_patch
-from security import AUTH
+from pydantic_models.response.page import Page
+from routers.common import DbSession, Paging, Search, commit_or_500, merge_patch, paginate
+from security import ORGANIZER
 
-router = APIRouter(prefix="/contacts", tags=["contacts"], dependencies=AUTH)
+router = APIRouter(prefix="/contacts", tags=["contacts"], dependencies=ORGANIZER)
+
+SORT_COLUMNS = {"id": ContactInfo.id, "phone": ContactInfo.phone, "email": ContactInfo.email,
+                "created_at": ContactInfo.created_at}
 
 
 def get_contact_or_404(db: DbSession, contact_id: int) -> ContactInfo:
@@ -28,9 +34,25 @@ def check_registration_free(db: DbSession, registration_id: int, contact_id: int
         raise HTTPException(status_code=409, detail="This registration already has contact info")
 
 
-@router.get("/", response_model=list[ContactOut])
-def list_contacts(db: DbSession):
-    return db.scalars(select(ContactInfo).order_by(ContactInfo.id)).all()
+@router.get("/", response_model=Page[ContactOut])
+def list_contacts(
+    db: DbSession,
+    paging: Paging,
+    search: Search = None,
+    has_email: Annotated[bool | None, Query(description="Only contacts with (without) an email")] = None,
+    sort: Annotated[Literal["id", "phone", "email", "created_at"], Query()] = "id",
+):
+    stmt = select(ContactInfo)
+    if search:
+        term = search.strip()
+        stmt = stmt.where(or_(
+            ContactInfo.phone.icontains(term, autoescape=True),
+            ContactInfo.email.icontains(term, autoescape=True),
+            ContactInfo.notes.icontains(term, autoescape=True),
+        ))
+    if has_email is not None:
+        stmt = stmt.where(ContactInfo.email.is_not(None) if has_email else ContactInfo.email.is_(None))
+    return paginate(db, stmt, paging, SORT_COLUMNS[sort], ContactInfo.id)
 
 
 @router.get("/{contact_id}", response_model=ContactOut)

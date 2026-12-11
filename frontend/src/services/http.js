@@ -1,5 +1,6 @@
-// Single place for HTTP calls: adds the JWT, turns failures into readable errors
-// and ends the session when the server rejects the token.
+// The one place that talks HTTP: adds the JWT, builds query strings, turns failures
+// into readable errors and ends the session when the server rejects the token.
+// UI components never call this directly; they use the service modules next to it.
 
 const TOKEN_KEY = 'wedding_token'
 let onUnauthorized = () => {}
@@ -38,12 +39,24 @@ function describe(detail) {
   if (typeof detail === 'string') return detail
   if (Array.isArray(detail)) {
     // FastAPI validation errors
-    return detail.map((e) => `${e.loc.filter((p) => p !== 'body').join('.') || 'input'}: ${e.msg}`).join('; ')
+    return detail
+      .map((e) => `${e.loc.filter((p) => p !== 'body' && p !== 'query').join('.') || 'input'}: ${e.msg}`)
+      .join('; ')
   }
   return null
 }
 
-export async function api(path, { method = 'GET', body } = {}) {
+/** `{search: 'x', page: 2, empty: ''}` -> `?search=x&page=2` (empty values are left out). */
+export function toQuery(params = {}) {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== '') query.set(key, value)
+  }
+  const text = query.toString()
+  return text ? `?${text}` : ''
+}
+
+export async function request(path, { method = 'GET', body, params } = {}) {
   // an expired token is still sent, so the server's 401 logs the user out
   const sent = localStorage.getItem(TOKEN_KEY)
   const headers = {}
@@ -52,7 +65,7 @@ export async function api(path, { method = 'GET', body } = {}) {
 
   let response
   try {
-    response = await fetch(`/api${path}`, {
+    response = await fetch(`/api${path}${toQuery(params)}`, {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),

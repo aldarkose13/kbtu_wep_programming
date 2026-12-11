@@ -1,220 +1,238 @@
 # API documentation
 
-Base URL: `http://localhost:8000` (Swagger UI: `/docs`, OpenAPI JSON: `/openapi.json`).
-All bodies are JSON. A ready-made Postman collection is in
-[`postman/Wedding_RSVP.postman_collection.json`](postman/Wedding_RSVP.postman_collection.json).
+Base URL: `http://localhost:8000` (through the web app: `http://localhost:3000/api`).
+Interactive docs: Swagger UI at `/docs`, OpenAPI JSON at `/openapi.json`.
+All bodies are JSON. Postman collection: [`postman/Wedding_RSVP.postman_collection.json`](postman/Wedding_RSVP.postman_collection.json).
 
-## Authentication
+## Roles and permissions
 
-Send `Authorization: Bearer <access_token>` on every request marked 🔒. A missing, expired or revoked
-token returns **401**.
+Send `Authorization: Bearer <access_token>` on every request that needs a login.
+
+| Role | Who | Can |
+|------|-----|-----|
+| *(no token)* | visitor | Read venues, tables and the menu; sign up; log in |
+| `guest` | every new account | Everything a visitor can, plus manage **their own** RSVP (`/rsvp`) and their own account (`/users/me`) |
+| `organizer` | the people running the wedding | Everything a guest can, plus manage venues, tables, the menu, **all** RSVPs, seating and contact details |
+| `admin` | the site owner | Everything an organizer can, plus list users, change roles and delete accounts |
+
+- Missing, expired, revoked or logged-out token → **401**. Logged in but the role is too low → **403**.
+- Signup always creates a `guest`. Admins promote accounts with `PATCH /users/{id}/role`.
+- The **first admin** is made on the server: sign up in the app, then run
+  `docker compose exec backend python manage.py set-role <username> admin`.
+  No admin or demo account is shipped with the project.
+
+| Endpoint group | Visitor | guest | organizer | admin |
+|----------------|:-:|:-:|:-:|:-:|
+| `POST /auth/signup`, `POST /auth/login` | ✓ | ✓ | ✓ | ✓ |
+| `GET` venues, tables, menu | ✓ | ✓ | ✓ | ✓ |
+| `POST /auth/logout`, `/users/me*`, `/rsvp` | | ✓ | ✓ | ✓ |
+| `GET /tables/{id}/registrations` | | | ✓ | ✓ |
+| Create / change / delete venues, tables, menu | | | ✓ | ✓ |
+| `/registration/*`, `/contacts/*` | | | ✓ | ✓ |
+| `GET /users/`, `PATCH /users/{id}/role`, `DELETE /users/{id}` | | | | ✓ |
+
+## Lists: search, filters, sorting, pagination
+
+Every `GET` list endpoint marked **(page)** returns one page:
+
+```json
+{ "items": [ ... ], "total": 42, "page": 2, "limit": 10, "pages": 5 }
+```
+
+Common query parameters:
+
+| Parameter | Default | Rules |
+|-----------|---------|-------|
+| `page` | `1` | ≥ 1 |
+| `limit` | `10` | 1–100 |
+| `sort` | see each endpoint | one of the listed fields, else 422 |
+| `order` | `asc` | `asc` or `desc` |
+| `search` | – | case-insensitive "contains" match, max 100 characters |
+
+Ties are broken by `id`, so paging is stable. Invalid values return **422**.
+
+| Endpoint | `search` matches | Filters | `sort` fields (default first) |
+|----------|------------------|---------|-------------------------------|
+| `GET /venues/` | name, address | `booked_from`, `booked_to` (ISO datetimes), `min_guests` | `id`, `name`, `booking_time`, `max_guests`, `created_at` |
+| `GET /tables/` | name | `venue_id`, `placed` (bool: in a venue), `available` (bool: has free seats) | `id`, `name`, `capacity`, `created_at` |
+| `GET /menu-items/` | name | `course` (`starter`/`main`/`dessert`/`drink`), `vegetarian` (bool) | `id`, `name`, `course`, `created_at` |
+| `GET /registration/` | "name surname" | `attending` (bool), `seated` (bool), `table_id` | `id`, `name`, `surname`, `amount_of_people`, `created_at` |
+| `GET /contacts/` | phone, email, notes | `has_email` (bool) | `id`, `phone`, `email`, `created_at` |
+| `GET /users/` | username | `role` | `id`, `username`, `role`, `created_at` |
+
+Examples:
+
+```bash
+curl "localhost:8000/venues/?search=almaty&sort=booking_time&order=desc&page=1&limit=5"
+curl "localhost:8000/menu-items/?course=main&vegetarian=true"
+curl "localhost:8000/registration/?attending=true&seated=false&sort=surname" -H "Authorization: Bearer $TOKEN"
+```
+
+## Authentication and accounts
+
+| Method | Path | Role | Body | Success | Errors |
+|--------|------|------|------|---------|--------|
+| POST | `/auth/signup` | – | `{"username","password"}` | 201 user | 409 taken, 422 |
+| POST | `/auth/login` | – | `{"username","password"}` | 200 `{"access_token","token_type":"bearer"}` | 401, 422 |
+| POST | `/auth/logout` | any | – | 204 (this token is revoked) | 401 |
+| GET | `/users/me` | any | – | 200 user | 401 |
+| PATCH | `/users/me` | any | `{"username"}` | 200 user | 401, 409, 422 |
+| PUT | `/users/me/password` | any | `{"current_password","new_password"}` | 200 new token (all older tokens revoked) | 400 wrong current password, 401, 422 |
+| DELETE | `/users/me` | any | – | 204 (also deletes the user's own RSVP) | 401, 409 last admin |
+| GET | `/users/` **(page)** | admin | – | 200 | 401, 403, 422 |
+| PATCH | `/users/{id}/role` | admin | `{"role": "guest"\|"organizer"\|"admin"}` | 200 user | 401, 403, 404, 409 own role, 422 |
+| DELETE | `/users/{id}` | admin | – | 204 | 401, 403, 404, 409 own account |
+
+- User: `{"id", "username", "role", "created_at"}`. The password hash is never returned.
+- Usernames: 3–50 letters, digits, `.`, `_` or `-`, stored in lower case. Passwords: 8–72 characters (≤ 72 bytes).
+- Tokens expire after `JWT_EXPIRE_MINUTES`. Logout revokes only the token it was called with.
+
+## Own RSVP (`/rsvp`, any logged-in user)
 
 | Method | Path | Body | Success | Errors |
 |--------|------|------|---------|--------|
-| POST | `/auth/signup` | `{"username","password"}` | 201 user | 409, 422 |
-| POST | `/auth/login` | `{"username","password"}` | 200 `{"access_token","token_type"}` | 401, 422 |
-| GET 🔒 | `/users/me` | – | 200 user | 401 |
-| PATCH 🔒 | `/users/me` | `{"username"}` | 200 user | 401, 409, 422 |
-| PUT 🔒 | `/users/me/password` | `{"current_password","new_password"}` | 200 new token | 400, 401, 422 |
-| DELETE 🔒 | `/users/me` | – | 204 | 401 |
+| GET | `/rsvp` | – | 200 registration | 401, 404 not RSVPed yet |
+| PUT | `/rsvp` | RSVP (below) | **201** first time, **200** after | 401, 404 unknown dish, 409 party no longer fits the table, 422 |
+| DELETE | `/rsvp` | – | 204 | 401, 404 |
 
-A user is `{"id","username","created_at"}`. Usernames are 3–50 letters, digits, `.`, `_` or `-`, stored in
-lower case. Passwords are 8–72 characters (at most 72 bytes). Changing the password revokes earlier tokens.
+```json
+{
+  "name": "Aigerim", "surname": "Sadykova", "attending": true, "amount_of_people": 2,
+  "menu_item_ids": [1, 4],
+  "contact": { "phone": "+7 700 123 45 67", "email": "aigerim@example.com", "notes": "No nuts" }
+}
+```
 
-## Which routes need a token
+- One RSVP per account; `PUT` creates or replaces it, with dishes and contact details, in one step.
+- `contact: null` removes the contact details. Not attending clears the seat and the dishes.
+- Guests cannot choose their table; the response shows `table_id` / `table_name` once an organizer seats them.
 
-- **Public:** `GET /`, `POST /auth/signup`, `POST /auth/login`, and `GET` on `/venues/`, `/venues/{id}`,
-  `/venues/{id}/tables`, `/tables/`, `/tables/{id}`, `/menu-items/`, `/menu-items/{id}`.
-- **🔒 Token required:** every other POST, PUT, PATCH and DELETE, everything under `/registration/`,
-  `/contacts/` and `/users/`, and `GET /tables/{id}/registrations`.
+## Registrations (all RSVPs) – organizer
 
-## Menu items and contacts
+| Method | Path | Body | Success | Errors |
+|--------|------|------|---------|--------|
+| GET | `/registration/` **(page)** | – | 200 | 401, 403, 422 |
+| GET | `/registration/{id}` | – | 200 | 401, 403, 404 |
+| POST | `/registration/` | registration | 201 | 401, 403, 422 |
+| PUT | `/registration/{id}` | registration | 200 | 401, 403, 404, 409, 422 |
+| PATCH | `/registration/{id}` | any subset | 200 | 401, 403, 404, 409, 422 |
+| DELETE | `/registration/{id}` | – | 204 | 401, 403, 404 |
+| PATCH | `/registration/{id}/table` | `{"table_id": 3}` or `{"table_id": null}` | 200 | 401, 403, 404, 409, 422 |
+| PUT | `/registration/{id}/menu-items` | `{"menu_item_ids": [1, 4]}` (`[]` clears) | 200 | 401, 403, 404, 409, 422 |
+
+Registration body:
+
+| Field | Type | Rules |
+|-------|------|-------|
+| `name`, `surname` | string | required, 1–100 chars |
+| `attending` | boolean | required |
+| `amount_of_people` | integer | 0–10; ≥ 1 when attending; forced to 0 when not |
+
+Registration response:
+
+```json
+{
+  "id": 1, "name": "Aigerim", "surname": "Sadykova", "attending": true, "amount_of_people": 2,
+  "created_at": "2026-10-07T14:35:10.123456",
+  "table_id": 3, "table_name": "Rose",
+  "user_id": 12,
+  "contact": { "id": 5, "registration_id": 1, "phone": "+7 700 123 45 67", "email": null, "notes": null, "created_at": "..." },
+  "menu_item_ids": [1, 4]
+}
+```
+
+`user_id` is set when a guest account made the RSVP itself, and `null` when an organizer entered it.
+
+Seating rules (409): the guest must be attending and the table must have enough free seats.
+Changing the party size returns 409 if it no longer fits the current table. Not attending un-seats the guest
+and clears their dishes.
+
+## Contacts – organizer
 
 | Method | Path | Success | Errors |
 |--------|------|---------|--------|
-| GET | `/menu-items/`, `/menu-items/{id}` | 200 | 404 |
-| POST 🔒 | `/menu-items/` | 201 | 401, 409, 422 |
-| PUT, PATCH 🔒 | `/menu-items/{id}` | 200 | 401, 404, 409, 422 |
-| DELETE 🔒 | `/menu-items/{id}` | 204 | 401, 404 |
-| GET 🔒 | `/contacts/`, `/contacts/{id}` | 200 | 401, 404 |
-| POST 🔒 | `/contacts/` | 201 | 401, 404, 409, 422 |
-| PUT, PATCH 🔒 | `/contacts/{id}` | 200 | 401, 404, 409, 422 |
-| DELETE 🔒 | `/contacts/{id}` | 204 | 401, 404 |
-| PUT 🔒 | `/registration/{id}/menu-items` | 200 registration | 401, 404, 409, 422 |
+| GET | `/contacts/` **(page)** | 200 | 401, 403, 422 |
+| GET | `/contacts/{id}` | 200 | 401, 403, 404 |
+| POST | `/contacts/` | 201 | 401, 403, 404 unknown registration, 409 already has one, 422 |
+| PUT, PATCH | `/contacts/{id}` | 200 | 401, 403, 404, 409, 422 |
+| DELETE | `/contacts/{id}` | 204 | 401, 403, 404 |
 
-- Menu item: `{"name" (unique), "course": "starter"|"main"|"dessert"|"drink", "is_vegetarian"}`.
-- Contact: `{"registration_id", "phone", "email"?, "notes"?}`. One per registration (409 for a second one).
-- Dish selection: `{"menu_item_ids": [1, 4]}` replaces the selection; `[]` clears it. Attending guests only.
+Body: `{"registration_id", "phone" (5–30 of digits, spaces, + ( ) -), "email"?, "notes"? (≤ 500)}`.
+
+## Venues
+
+| Method | Path | Role | Success | Errors |
+|--------|------|------|---------|--------|
+| GET | `/venues/` **(page)** | – | 200 | 422 |
+| GET | `/venues/{id}` | – | 200 | 404 |
+| GET | `/venues/{id}/tables` | – | 200 list of tables | 404 |
+| POST | `/venues/` | organizer | 201 | 401, 403, 422 |
+| PUT, PATCH | `/venues/{id}` | organizer | 200 | 401, 403, 404, 409, 422 |
+| DELETE | `/venues/{id}` | organizer | 204 | 401, 403, 404, 409 still has tables |
+
+Body: `{"name" (1–100), "address" (1–255), "booking_time" (ISO datetime), "max_tables" (1–200), "max_guests" (1–5000)}`.
+Response adds `id`, `tables_count`, `capacity_used` (sum of its tables' seats) and `created_at`.
+Lowering `max_tables` / `max_guests` below what is already used → 409.
+
+## Tables
+
+| Method | Path | Role | Success | Errors |
+|--------|------|------|---------|--------|
+| GET | `/tables/` **(page)** | – | 200 | 422 |
+| GET | `/tables/{id}` | – | 200 | 404 |
+| GET | `/tables/{id}/registrations` | organizer | 200 list of registrations | 401, 403, 404 |
+| POST | `/tables/` | organizer | 201 | 401, 403, 404 unknown venue, 409, 422 |
+| PUT, PATCH | `/tables/{id}` | organizer | 200 | 401, 403, 404, 409, 422 |
+| DELETE | `/tables/{id}` | organizer | 204 (its guests become unseated) | 401, 403, 404 |
+
+Body: `{"name" (unique, 1–100), "capacity" (1–50), "venue_id"? }`. Response adds `id`, `seats_taken`, `created_at`.
+409 when: the name is taken, the venue already has `max_tables` tables, the venue's seats would exceed
+`max_guests`, or the capacity drops below the seats already taken.
+
+## Menu items
+
+| Method | Path | Role | Success | Errors |
+|--------|------|------|---------|--------|
+| GET | `/menu-items/` **(page)** | – | 200 | 422 |
+| GET | `/menu-items/{id}` | – | 200 | 404 |
+| POST | `/menu-items/` | organizer | 201 | 401, 403, 409 name taken, 422 |
+| PUT, PATCH | `/menu-items/{id}` | organizer | 200 | 401, 403, 404, 409, 422 |
+| DELETE | `/menu-items/{id}` | organizer | 204 (removed from every guest's selection) | 401, 403, 404 |
+
+Body: `{"name" (unique, 1–100), "course": "starter"|"main"|"dessert"|"drink", "is_vegetarian": false}`.
 
 ## PATCH
 
-`/registration/{id}`, `/venues/{id}`, `/tables/{id}`, `/menu-items/{id}` and `/contacts/{id}` accept any
-subset of their PUT fields. The result must satisfy the PUT rules; unknown fields return 422.
-
-## Endpoints
-
-Registration, table and venue endpoints (the token rules above apply):
-
-| Method | Path                    | Description                     | Success | Errors   |
-|--------|-------------------------|---------------------------------|---------|----------|
-| GET    | `/`                     | Health check                    | 200     | –        |
-| GET    | `/registration/`        | List all registrations          | 200     | –        |
-| GET    | `/registration/coming`  | List registrations with `attending: true` | 200 | – |
-| GET    | `/registration/{id}`    | Get one registration by ID      | 200     | 404, 422 |
-| POST   | `/registration/`        | Create a registration           | 201     | 422, 500 |
-| PUT    | `/registration/{id}`    | Replace a registration          | 200     | 404, 422, 500 |
-| PATCH  | `/registration/{id}/table` | Seat a guest at a table (or un-seat with `null`) | 200 | 404, 409, 422, 500 |
-| DELETE | `/registration/{id}`    | Delete a registration           | 204 (no body) | 404, 422, 500 |
-| GET    | `/tables/`              | List all tables                 | 200     | –        |
-| GET    | `/tables/{id}`          | Get one table by ID             | 200     | 404, 422 |
-| GET    | `/tables/{id}/registrations` | List the registrations seated at a table | 200 | 404, 422 |
-| POST   | `/tables/`              | Create a table                  | 201     | 409, 422, 500 |
-| PUT    | `/tables/{id}`          | Replace a table                 | 200     | 404, 409, 422, 500 |
-| DELETE | `/tables/{id}`          | Delete a table (its guests become un-seated) | 204 (no body) | 404, 422, 500 |
-| GET    | `/venues/`              | List all venues                 | 200     | –        |
-| GET    | `/venues/{id}`          | Get one venue by ID             | 200     | 404, 422 |
-| GET    | `/venues/{id}/tables`   | List the tables placed in a venue | 200   | 404, 422 |
-| POST   | `/venues/`              | Create a venue                  | 201     | 422, 500 |
-| PUT    | `/venues/{id}`          | Replace a venue                 | 200     | 404, 409, 422, 500 |
-| DELETE | `/venues/{id}`          | Delete a venue (only if it has no tables) | 204 (no body) | 404, 409, 422, 500 |
+Every `PATCH /{resource}/{id}` accepts any subset of the PUT fields. The merged result is validated with the
+PUT rules; unknown fields return 422.
 
 ## Data model
 
 ```
-Venue 1 ──< N Table 1 ──< N Registration 1 ── 1 ContactInfo
-                          Registration N >──< N MenuItem
-User (accounts)
+User 1 ── 0..1 Registration (own RSVP)
+Venue 1 ──< Table 1 ──< Registration 1 ── 0..1 ContactInfo
+                        Registration >──< MenuItem   (registration_menu_items)
+RevokedToken (logged-out token ids)
 ```
 
-- `Registration` **1 ── 1** `ContactInfo`: `contact_infos.registration_id` is unique, `ON DELETE CASCADE`.
-- `Registration` **N ── N** `MenuItem`: through `registration_menu_items`, `ON DELETE CASCADE` on both sides.
-- `Venue` **1 ── N** `Table`: `tables.venue_id` → `venues.id`, nullable, `ON DELETE RESTRICT`.
-  A venue holds many tables; a table is in at most one venue. A venue that still has tables cannot be deleted.
-- `Table` **1 ── N** `Registration`: `registrations.table_id` → `tables.id`, nullable, `ON DELETE SET NULL`.
-  A table seats many registrations; a registration sits at most one table.
-
-## Request body (POST, PUT)
-
-| Field              | Type    | Rules                                                      |
-|--------------------|---------|------------------------------------------------------------|
-| `name`             | string  | required, 1–100 chars                                      |
-| `surname`          | string  | required, 1–100 chars                                      |
-| `attending`        | boolean | required                                                   |
-| `amount_of_people` | integer | optional (default 0), 0–10; must be ≥ 1 if `attending` is true; forced to 0 if false |
-
-```json
-{ "name": "Aigerim", "surname": "Sadykova", "attending": true, "amount_of_people": 2 }
-```
-
-## Response object
-
-```json
-{
-  "id": 1,
-  "name": "Aigerim",
-  "surname": "Sadykova",
-  "attending": true,
-  "amount_of_people": 2,
-  "created_at": "2026-10-07T14:35:10.123456",
-  "table_id": null,
-  "contact": null,
-  "menu_item_ids": []
-}
-```
-
-`table_id` is `null` until the guest is seated via `PATCH /registration/{id}/table`.
-
-`GET /registration/` returns an array of these objects ordered by `id`.
-
-## Seating a guest: `PATCH /registration/{id}/table`
-
-Body: `{ "table_id": 3 }` to seat, `{ "table_id": null }` to un-seat. Returns the updated registration.
-
-Rules (violations return **409**): the guest must be `attending`, and the table must have enough free seats
-for `amount_of_people`. An unknown `table_id` returns **404**. `PUT /registration/{id}` also returns 409 if the
-new `amount_of_people` no longer fits the guest's current table, and un-seats the guest if `attending` becomes false.
-
-## Table request body (POST, PUT `/tables/`)
-
-| Field      | Type    | Rules                          |
-|------------|---------|--------------------------------|
-| `name`     | string  | required, 1–100 chars, **unique** |
-| `capacity` | integer | required, 1–50; on PUT it cannot drop below the seats already taken (409) |
-| `venue_id` | integer \| null | optional; the venue the table is placed in. Unknown venue → 404. Venue already has `max_tables` tables, or the venue's tables would exceed `max_guests` seats in total → 409. PUT replaces the whole table, so omit/`null` un-places it |
-
-```json
-{ "name": "Head table", "capacity": 8, "venue_id": 1 }
-```
-
-## Table response object
-
-```json
-{ "id": 1, "name": "Head table", "capacity": 8, "seats_taken": 3, "created_at": "2026-11-12T12:00:00.000000", "venue_id": 1 }
-```
-
-`seats_taken` is the sum of `amount_of_people` over the registrations seated there.
-`GET /tables/{id}/registrations` returns an array of registration objects (see above), ordered by `id`.
-
-## Venue request body (POST, PUT `/venues/`)
-
-| Field          | Type     | Rules                                                     |
-|----------------|----------|-----------------------------------------------------------|
-| `name`         | string   | required, 1–100 chars                                     |
-| `address`      | string   | required, 1–255 chars                                     |
-| `booking_time` | datetime | required, ISO 8601, e.g. `2027-06-20T18:00:00`            |
-| `max_tables`   | integer  | required, 1–200; on PUT cannot drop below the current number of tables (409) |
-| `max_guests`   | integer  | required, 1–5000; on PUT cannot drop below the seats the venue's tables already use (409) |
-
-```json
-{ "name": "Grand Hall", "address": "1 Abay Ave, Almaty", "booking_time": "2027-06-20T18:00:00", "max_tables": 5, "max_guests": 30 }
-```
-
-## Venue response object
-
-```json
-{
-  "id": 1, "name": "Grand Hall", "address": "1 Abay Ave, Almaty",
-  "booking_time": "2027-06-20T18:00:00", "max_tables": 5, "max_guests": 30,
-  "tables_count": 2, "capacity_used": 10, "created_at": "2026-11-12T13:00:00.000000"
-}
-```
-
-`tables_count` is the number of tables placed in the venue and `capacity_used` is the sum of their `capacity`.
-`GET /venues/{id}/tables` returns an array of table objects (see above), ordered by `id`.
-`DELETE /venues/{id}` returns **409** while the venue still has tables.
+| Relation | Column | On delete |
+|----------|--------|-----------|
+| User 1–1 Registration | `registrations.user_id` (unique, nullable) | account deleted → its RSVP deleted |
+| Venue 1–N Table | `tables.venue_id` (nullable) | RESTRICT (409 while tables remain) |
+| Table 1–N Registration | `registrations.table_id` (nullable) | SET NULL (guests become unseated) |
+| Registration 1–1 ContactInfo | `contact_infos.registration_id` (unique) | CASCADE |
+| Registration N–N MenuItem | `registration_menu_items` | CASCADE on both sides |
 
 ## Errors
 
-| Status | Meaning | Body |
-|--------|---------|------|
-| 404 | No registration with that ID | `{"detail": "Registration with id 99 not found"}` |
-| 404 | No venue with that ID (or unknown `venue_id` on a table) | `{"detail": "Venue with id 99 not found"}` |
-| 404 | No table with that ID (or unknown `table_id` when seating) | `{"detail": "Table with id 99 not found"}` |
-| 409 | Duplicate table name; table has too few seats; capacity or venue limits cut below current use; venue full; deleting a venue that has tables; guest not attending | `{"detail": "Table 'T1' has 1 free seat(s); 2 requested"}` |
-| 422 | Validation failed (bad body or non-integer ID) | FastAPI validation error list |
-| 500 | Database error (details are logged, not returned) | `{"detail": "Database error"}` |
+All errors are JSON: `{"detail": "..."}`, or for 422 a list of validation errors.
 
-## Examples
-
-Add `-H "Authorization: Bearer $TOKEN"` to every call that needs a token.
-
-```bash
-curl -X POST   localhost:8000/registration/ -H "Content-Type: application/json" \
-     -d '{"name":"Aigerim","surname":"Sadykova","attending":true,"amount_of_people":2}'
-curl           localhost:8000/registration/
-curl           localhost:8000/registration/1
-curl -X PUT    localhost:8000/registration/1 -H "Content-Type: application/json" \
-     -d '{"name":"Aigerim","surname":"Sadykova","attending":true,"amount_of_people":4}'
-curl -X DELETE localhost:8000/registration/1
-
-curl -X POST   localhost:8000/tables/ -H "Content-Type: application/json" -d '{"name":"Head table","capacity":8}'
-curl -X PATCH  localhost:8000/registration/1/table -H "Content-Type: application/json" -d '{"table_id":1}'
-curl           localhost:8000/tables/1/registrations
-curl -X DELETE localhost:8000/tables/1
-
-curl -X POST   localhost:8000/venues/ -H "Content-Type: application/json" \
-     -d '{"name":"Grand Hall","address":"1 Abay Ave, Almaty","booking_time":"2027-06-20T18:00:00","max_tables":5,"max_guests":30}'
-curl -X POST   localhost:8000/tables/ -H "Content-Type: application/json" -d '{"name":"T1","capacity":8,"venue_id":1}'
-curl           localhost:8000/venues/1/tables
-curl -X DELETE localhost:8000/venues/1   # 409 while tables remain
-```
+| Status | When |
+|--------|------|
+| 400 | Wrong current password when changing it |
+| 401 | No token, bad / expired / logged-out / revoked token, wrong login |
+| 403 | Logged in, but the role is too low |
+| 404 | Unknown id (registration, table, venue, menu item, contact, user) or no own RSVP yet |
+| 409 | Conflicts: taken username / table name / dish name, seats or venue limits, venue with tables, own role, last admin |
+| 422 | Invalid body, path or query parameter |
+| 500 | Database error (details are logged, not returned) |
